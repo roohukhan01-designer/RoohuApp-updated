@@ -367,7 +367,8 @@ function Support({ supporter, onKey }: { supporter: Props['supporter']; onKey: P
   const [bad, setBad] = useState(false);
   return (
     <>
-      <p className="jv-hint">Roohu is free and open source. A small tip pays for the time that goes into it.</p>
+      <p className="jv-hint">Need help with Roohu? Call <a href="tel:03130946291">03130946291</a>.</p>
+      <p className="jv-hint">Roohu is free and open source. Your support helps maintain the project.</p>
       {supporter ? (
         <p className="jv-hint">Thank you, {supporter.who}. New features reach you first{supporter.exp < '2090' ? `, until ${supporter.exp}` : ''}.</p>
       ) : (
