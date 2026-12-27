@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const nativeVault = vi.hoisted(() => ({ stored: '', failWrite: false }));
+const nativeVault = vi.hoisted(() => ({ stored: '', failRead: false, failWrite: false }));
 vi.mock('@tauri-apps/api/core', () => ({
   Channel: class {
     onmessage = (_: unknown) => {};
   },
   invoke: async (cmd: string, args?: { data?: string }) => {
-    if (cmd === 'plugin:ultronbrain|vaultget') return { data: nativeVault.stored };
+    if (cmd === 'plugin:ultronbrain|vaultget') {
+      if (nativeVault.failRead) throw new Error('KeyStoreException');
+      return { data: nativeVault.stored };
+    }
     if (cmd === 'plugin:ultronbrain|vaultset') {
       if (nativeVault.failWrite) throw new Error('KeyStoreException');
       nativeVault.stored = args?.data ?? '';
@@ -25,6 +28,7 @@ const CL = `sk-ant-api03-${'e'.repeat(40)}`;
 
 beforeEach(() => {
   nativeVault.stored = '';
+  nativeVault.failRead = false;
   nativeVault.failWrite = false;
   resetVaultCache();
   const kept = new Map<string, string>();
@@ -56,6 +60,26 @@ describe('Android Keystore vault', () => {
     expect(loadLink().nvidia).toBe(NV);
     expect(getPhonePairKey()).toBe('pair-secret-123456');
     expect(authHeaders()['X-Roohu-Phone']).toBe('pair-secret-123456');
+  });
+
+  it('fails closed when Android Keystore cannot be opened', async () => {
+    nativeVault.failRead = true;
+    localStorage.setItem('ultron.phone', JSON.stringify({
+      address: 'https://my-pc.tail1.ts.net',
+      key: 'legacy-pair',
+      nvidia: NV,
+    }));
+
+    await hydrateVault();
+
+    expect(useVault()).toBe(false);
+    expect(loadLink().key).toBe('');
+    expect(loadLink().nvidia).toBe('');
+    expect(getPhonePairKey()).toBe('');
+    expect(authHeaders()['X-Roohu-Phone']).toBeUndefined();
+
+    saveLink({ ...loadLink(), key: 'new-pair-secret' });
+    expect(JSON.parse(localStorage.getItem('ultron.phone') || '{}').key).toBe('legacy-pair');
   });
 
   it('migrates legacy plaintext secrets from localStorage into Keystore on startup', async () => {
