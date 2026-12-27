@@ -14,7 +14,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { authHeaders, isTauri } from './api';
 import { copyPcKeys, type Paid, type Provider } from './brain';
 import { parseTailnetAddress } from './qr';
-import { getLinkSecrets, LINK_SECRET_KEYS, saveLinkSecrets, useVault, type LinkSecrets } from './vault';
+import { getLinkSecrets, LINK_SECRET_KEYS, onPhoneApp, saveLinkSecrets, useVault, type LinkSecrets } from './vault';
 
 export type PhoneLink = {
   address: string; // https://my-pc.tail1234.ts.net (from Settings on the PC)
@@ -57,7 +57,12 @@ export const onPhone = (): boolean => isTauri() && /Android/i.test(navigator.use
 export function loadLink(): PhoneLink {
   try {
     const raw = JSON.parse(localStorage.getItem(LINK) || '{}') as Partial<PhoneLink>;
-    return useVault() ? { ...DEFAULTS, ...raw, ...getLinkSecrets() } : { ...DEFAULTS, ...raw };
+    if (onPhoneApp()) {
+      // Android localStorage may contain legacy plaintext keys; never expose them.
+      for (const k of LINK_SECRET_KEYS) delete raw[k];
+      return { ...DEFAULTS, ...raw, ...(useVault() ? getLinkSecrets() : {}) };
+    }
+    return { ...DEFAULTS, ...raw };
   } catch {
     return DEFAULTS;
   }
@@ -66,6 +71,7 @@ export function loadLink(): PhoneLink {
 export function saveLink(l: PhoneLink): void {
   const cleanAddress = l.address.trim().replace(/\/+$/, '');
   const full = { ...l, address: cleanAddress };
+  if (onPhone() && !useVault()) return; // Fail closed: do not persist Android secrets without Keystore.
   if (useVault()) {
     const publicPart: Record<string, unknown> = { ...full };
     const secrets: LinkSecrets = {};
