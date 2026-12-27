@@ -111,7 +111,7 @@ const DEFAULTS: Settings = {
   pauseMs: 1600,
   bargeIn: true,
   look: 'orb',
-  orb: 'neural',
+  orb: 'classic',
 };
 
 const LOCAL_MODEL = 'qwen3.5:2b';
@@ -149,8 +149,11 @@ function loadSettings(): Settings {
     if (saved.ultron !== 2) Object.assign(saved, { ultron: 2, engine: 'ultron', accent: 'ultron' });
     // An older build saved the humanoid as an orb style; it is a separate look now.
     if (saved.orb !== 'neural' && saved.orb !== 'classic') delete saved.orb;
-    // Phone, once: everyone starts with the neural orb, then chooses their own default in Settings.
-    if (onPhone() && !saved.look) Object.assign(saved, { look: 'orb', orb: 'neural' });
+    // Phone performance baseline: use the lightweight renderer once on upgrade.
+    // The user can still choose Neural orb in Settings; do not override that choice later.
+    if (onPhone() && saved.performanceProfile !== 1) {
+      Object.assign(saved, { look: saved.look || 'orb', orb: 'classic', performanceProfile: 1 });
+    }
     return { ...DEFAULTS, ...saved };
   } catch {
     return DEFAULTS;
@@ -2323,8 +2326,8 @@ export function UltronPage() {
             <label>
               Core
               <select value={settings.orb} onChange={(e) => update({ orb: e.target.value as Settings['orb'] })}>
-                <option value="neural">Neural orb (red dust cloud, reacts to every state)</option>
-                <option value="classic">Classic web (lighter, no WebGL)</option>
+                <option value="neural">Neural orb (detailed WebGL effects; uses more battery and memory)</option>
+                <option value="classic">Classic web (lighter; recommended for phones)</option>
               </select>
             </label>
 
