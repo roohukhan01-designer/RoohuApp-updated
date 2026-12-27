@@ -413,11 +413,11 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
             "google" to "https://aistudio.google.com/apikey",
             "claude" to "https://platform.claude.com/settings/keys",
             "openai" to "https://platform.openai.com/api-keys",
-            "star" to "https://github.com/roohukhan01-designer/RoohuApp",
-            "problem" to "https://github.com/roohukhan01-designer/RoohuApp/issues/new",
-            "releases" to "https://github.com/roohukhan01-designer/RoohuApp/releases",
-            "privacy" to "https://github.com/roohukhan01-designer/RoohuApp#privacy",
-            "credits" to "https://github.com/roohukhan01-designer/RoohuApp/blob/main/android/CREDITS.md",
+            "star" to "https://github.com/roohukhan01-designer/RoohuApp-updated",
+            "problem" to "https://github.com/roohukhan01-designer/RoohuApp-updated/issues/new",
+            "releases" to "https://github.com/roohukhan01-designer/RoohuApp-updated/releases",
+            "privacy" to "https://github.com/roohukhan01-designer/RoohuApp-updated#privacy",
+            "credits" to "https://github.com/roohukhan01-designer/RoohuApp-updated/blob/main/android/CREDITS.md",
         )
         // Gemma 4 E2B (Apache 2.0), text and pictures, pinned to one published version.
         const val MODEL_URL = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/c6a1202a829ddd234650c1adaebfa7215c935c8b/gemma-4-E2B-it.litertlm"
