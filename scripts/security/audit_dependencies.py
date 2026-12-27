@@ -125,6 +125,7 @@ def lock_packages(path: Path, scope: str) -> list[dict]:
         if scope == "uv.lock":
             own_projects = {
                 "openjarvis": {"editable": "."},
+                "roohu-ai": {"editable": "."},
                 "openjarvis-rust": {"directory": "rust/crates/ultron-python"},
             }
             name = package["name"].lower()
