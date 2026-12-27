@@ -27,6 +27,25 @@ export function useGemma(): GemmaState | null {
   return gemma;
 }
 
+/** Android DownloadManager reason codes, translated into useful next steps. */
+function gemmaDownloadReason(code?: number): string {
+  switch (code) {
+    case 1: return 'Android is retrying the connection.';
+    case 2: return 'Android is waiting for a network connection.';
+    case 3: return 'Android queued this large file for Wi-Fi.';
+    case 1001: return 'Android could not write the model file. Check storage permission and free space.';
+    case 1002: return 'The model server rejected the download request.';
+    case 1004: return 'The connection was interrupted while receiving model data.';
+    case 1005: return 'The model server redirected too many times.';
+    case 1006: return 'There is not enough free storage for the model.';
+    case 1007: return 'Android could not find the download storage.';
+    case 1008: return 'Android could not resume the download. Cancel and retry.';
+    case 1009: return 'A model file already exists. Cancel the old download and retry.';
+    case 1010: return 'Android blocked this download.';
+    default: return code ? `Android download error ${code}.` : '';
+  }
+}
+
 /** First run on the phone: three ways, none needs the others. Later the same steps are pages in Settings. */
 export function PhoneSetup(p: { link: PhoneLink; step: SetupStep; onStep: (s: SetupStep) => void; onSave: (l: PhoneLink) => void; onScan: () => void; onClose: () => void }) {
   const { link, step, onStep: setStep } = p;
@@ -197,7 +216,7 @@ export function GemmaStep({ link, gemma, onSave, onDone }: { link: PhoneLink; ge
   const [note, setNote] = useState('');
   const s = gemma?.state ?? 'none';
   const pct = Math.min(100, Math.round((gemma?.done ?? 0) * 100));
-  const reason = gemma?.downloadReason ? ` (Android code ${gemma.downloadReason})` : '';
+  const reason = gemmaDownloadReason(gemma?.downloadReason);
   const get = () => (setNote(''), void gemmaGet().catch((e) => setNote(errorText(e))));
   return (
     <>
@@ -205,7 +224,7 @@ export function GemmaStep({ link, gemma, onSave, onDone }: { link: PhoneLink; ge
       {gemma?.lowMemory && s !== 'ready' && <p className="pu-warn">This phone has less than 6 GB of memory, so Gemma may be very slow or close by itself. A free key works better here.</p>}
       {(s === 'none' || s === 'failed') && (
         <>
-          {s === 'failed' && !note && <p role="status">The download didn’t finish{reason}. Check Wi‑Fi and free storage, then try again.</p>}
+          {s === 'failed' && !note && <p role="status">The download didn’t finish. {reason || 'Check Wi-Fi and free storage, then try again.'}</p>}
           <button className="jv-reset jv-go" onClick={get}>Download (2.5 GB, on Wi‑Fi)</button>
         </>
       )}
@@ -213,7 +232,7 @@ export function GemmaStep({ link, gemma, onSave, onDone }: { link: PhoneLink; ge
         <>
           <progress max={100} value={s === 'checking' ? 100 : pct} aria-label="Gemma download" />
           <p role="status">
-            {s === 'checking' ? 'Checking the download…' : s === 'waiting' ? `Waiting for Wi‑Fi (${pct}%)${reason}` : `${pct}%. You can leave Roohu, it goes on.`}
+            {s === 'checking' ? 'Checking the download…' : s === 'waiting' ? `Waiting for Wi-Fi (${pct}%). ${reason}` : `${pct}%. You can leave Roohu, it goes on.`}
           </p>
         </>
       )}
