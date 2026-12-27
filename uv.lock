@@ -4656,7 +4656,7 @@ wheels = [
 ]
 
 [[package]]
-name = "openjarvis"
+name = "roohu-ai"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },
