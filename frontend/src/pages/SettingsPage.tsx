@@ -927,7 +927,7 @@ export function SettingsPage() {
             {!speechBackendAvailable && speechBackendAvailable !== null && (
               <div className="text-xs mt-2 px-1" style={{ color: 'var(--color-text-tertiary)' }}>
                 Set up a speech backend to use voice input.
-                See the <a href="https://github.com/roohukhan01-designer/RoohuApp" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-accent)' }}>documentation</a> for details.
+                See the <a href="https://github.com/roohukhan01-designer/RoohuApp-updated" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-accent)' }}>documentation</a> for details.
               </div>
             )}
           </Section>
@@ -1025,7 +1025,7 @@ export function SettingsPage() {
                   Project site
                 </a>
                 <a
-                  href="https://github.com/roohukhan01-designer/RoohuApp"
+                  href="https://github.com/roohukhan01-designer/RoohuApp-updated"
                   target="_blank"
                   rel="noopener noreferrer"
                   style={{ color: 'var(--color-accent)' }}
