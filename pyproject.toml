@@ -231,6 +231,7 @@ docs = [
 
 
 [project.scripts]
+roohu = "ultron.cli:main"
 ultron = "ultron.cli:main"
 openjarvis-eval = "ultron.evals.cli:main"
 
