@@ -56,7 +56,7 @@ def _find_source_root() -> Path | None:
                 content = py.read_text(encoding="utf-8")
             except OSError:
                 continue
-            if 'name = "openjarvis"' in content.lower():
+            if any(marker in content.lower() for marker in ('name = "openjarvis"', 'name = "roohu-ai"')):
                 return candidate
     return None
 
