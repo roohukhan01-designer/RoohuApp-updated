@@ -13,7 +13,7 @@ def test_english_loads_first_and_hindi_after_it():
     assert all(p["checked_by"] for p in languages.packs().values())
 
 
-def test_the_confirmation_pattern_is_exactly_what_it_was_before_the_packs():
+def test_the_confirmation_pattern_keeps_legacy_and_roohu_wake_names():
     old = (
         r"^\s*(yes|yeah|yep|yup|ok(ay)?|sure|send( it| now)?|go ahead|"
         r"confirm(ed)?|do it|"
