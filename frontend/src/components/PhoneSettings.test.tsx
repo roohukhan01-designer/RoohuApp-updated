@@ -53,7 +53,7 @@ it('keeps every setting reachable', () => {
     ['talk', ['Replies', 'Roohu calls you', 'Who made it']],
     ['talk', ['ADHD mode'], linked],
     ['look', ['Neural orb', 'Web orb', 'Humanoid', 'aria-label="Violet"']],
-    ['support', ['Supporter key', 'Support Roohu']],
+    ['support', ['Supporter key', 'Support Roohu', '03130946291']],
     ['about', ['Check for updates', 'What’s new', 'What you can say', 'Report a problem', 'Privacy', 'Source code', 'Open-source notices', 'Reset settings']],
     ['notes', NOTES.map((n) => `Version ${n.version}`)],
   ];
