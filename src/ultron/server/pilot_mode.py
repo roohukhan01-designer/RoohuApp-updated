@@ -201,7 +201,7 @@ def active() -> bool:
 # way round: only a clearly interrogative shape is the brain's, and everything else —
 # "can/could/would/will you ..." included, since that is nearly always an order — is
 # Pilot's.
-_WAKE = re.compile(r"^\s*(?:hey|ok|okay|so|and)?[\s,]*(?:ultron)[\s,.:!]*", re.I)
+_WAKE = re.compile(r"^\s*(?:hey|ok|okay|so|and)?[\s,]*(?:roohu|ultron)[\s,.:!]*", re.I)
 _WH = re.compile(
     r"^\s*(?:what|what's|whats|who|who's|whose|where|when|why|how|which)\b", re.I
 )
