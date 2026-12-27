@@ -6,6 +6,14 @@ export type Notes = { version: string; items: [title: string, text: string][] };
 
 export const NOTES: Notes[] = [
   {
+    version: '2.0.0',
+    items: [
+      ['Roohu identity', 'A unified Roohu name across Android and Windows.'],
+      ['Your assistant, your control', 'Choose your AI provider, manage your keys, and approve actions before Roohu carries them out.'],
+      ['Cross-device foundation', 'Android and Windows now share the Roohu product identity. Feature availability still depends on the platform and enabled integrations.'],
+    ],
+  },
+  {
     version: '1.0.6',
     items: [
       ['Updates from inside the app', 'Roohu tells you when a new version is out and installs it when you say so. Look yourself in Settings, About and help.'],
