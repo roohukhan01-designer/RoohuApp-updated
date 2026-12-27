@@ -1,6 +1,7 @@
 package com.ultron.phone
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.SearchManager
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -143,6 +144,7 @@ class CommandPlugin(private val activity: Activity) : Plugin(activity) {
         // The dialer opens with the number: you press call.
         "call" -> if (!Regex("""\+?\d{3,15}""").matches(a.text)) null else { go(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", a.text, null))); "Press call when you're ready." }
         "playthis" -> play(a.text.take(100), a.app)
+        "musicchoice" -> chooseMusic()
         else -> null
     }
 
@@ -266,6 +268,36 @@ class CommandPlugin(private val activity: Activity) : Plugin(activity) {
     private fun battery(): String {
         val b = activity.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
         return "Your battery is at ${b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)} percent${if (b.isCharging) ", and charging" else ""}."
+    }
+
+    /** Ask once whether a generic music request means a file on this phone or online music. */
+    private fun chooseMusic(): String {
+        Handler(Looper.getMainLooper()).post {
+            AlertDialog.Builder(activity)
+                .setTitle("Where should I play music from?")
+                .setItems(arrayOf("Phone storage", "Online music")) { _, choice ->
+                    if (choice == 0) {
+                        val pick = Intent(Intent.ACTION_GET_CONTENT).apply { type = "audio/*" }
+                        try {
+                            go(Intent.createChooser(pick, "Choose a song"))
+                        } catch (_: ActivityNotFoundException) {
+                            go(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type = "audio/*"; addCategory(Intent.CATEGORY_OPENABLE) })
+                        }
+                    } else {
+                        val search = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
+                            .putExtra(SearchManager.QUERY, "popular songs")
+                            .putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
+                        try {
+                            go(search)
+                        } catch (_: ActivityNotFoundException) {
+                            go(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=popular+songs")))
+                        }
+                    }
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
+        return "Choose phone storage or online music."
     }
 
     /** Your music app plays it; without one that takes a search, YouTube shows it. */
