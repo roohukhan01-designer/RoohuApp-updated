@@ -254,7 +254,11 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
                 fun num(column: String) = q.getLong(q.getColumnIndexOrThrow(column))
                 if (!q.moveToFirst()) return@use if (prefs.getBoolean(FAILED, false)) "failed" else "none"
                 out.put("done", num(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR).toDouble() / SIZE)
-                when (num(DownloadManager.COLUMN_STATUS).toInt()) {
+                val status = num(DownloadManager.COLUMN_STATUS).toInt()
+                val reason = num(DownloadManager.COLUMN_REASON).toInt()
+                out.put("downloadReason", reason)
+                out.put("downloadStatus", status)
+                when (status) {
                     DownloadManager.STATUS_SUCCESSFUL -> {
                         val at = Uri.parse(q.getString(q.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI))).path!!
                         check(File(at))
