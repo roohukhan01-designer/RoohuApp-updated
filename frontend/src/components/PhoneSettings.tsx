@@ -41,7 +41,7 @@ const LANGS: Record<Settings['lang'], string> = {
 };
 type LookId = Settings['orb'] | 'humanoid';
 const LOOKS: [LookId, string, string][] = [
-  ['neural', 'Neural orb', 'The red orb that reacts to everything. Roohu’s own'],
+  ['neural', 'Neural orb', 'Roohu’s responsive neural core'],
   ['classic', 'Web orb', 'A glowing web. Lighter, for older phones'],
   ['humanoid', 'Humanoid', 'The hologram, full screen'],
 ];
@@ -113,6 +113,7 @@ export function PhoneSettings(p: Props) {
               <Row icon={AudioLines} name="Voice and language" now={`${voiceName}, ${LANGS[s.lang]}`} onClick={() => go('voice')} />
               <Row icon={MessageSquareText} name="Conversation" now={`${s.replyStyle === 'short' ? 'Short' : 'Detailed'} replies${s.callMe ? `, calls you ${s.callMe}` : ''}`} onClick={() => go('talk')} />
               <Row icon={Palette} name="Look and theme" now={`${LOOKS.find(([l]) => l === lookOf(s))?.[1]}, ${p.accents[s.accent].label}`} onClick={() => go('look')} />
+              <Row icon={MessageSquareText} name="Support Roohu" now="Support information and supporter key" onClick={() => go('support')} />
             </Card>
             <Card>
               <Row icon={CircleHelp} name="About and help" now={found ? `Version ${found} is ready for you` : `Version ${version}`} dot={!!found} onClick={() => go('about')} />
@@ -247,6 +248,12 @@ export function PhoneSettings(p: Props) {
               <Row name="What’s new" now="What changed in each version" onClick={() => go('notes')} />
               <Row name="What you can say" now="Examples for everything Roohu does" onClick={() => go('help')} />
             </Card>
+            <Links from={[
+              ['problem', 'Report a problem', 'Tell us what went wrong'],
+              ['privacy', 'Privacy', 'How Roohu handles your data'],
+              ['star', 'Source code', 'Open the Roohu project'],
+              ['credits', 'Open-source notices', 'Licences and required attributions'],
+            ]} />
             <Reset onReset={p.onReset} />
           </>
         )}
