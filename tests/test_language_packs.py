@@ -18,7 +18,7 @@ def test_the_confirmation_pattern_keeps_legacy_and_roohu_wake_names():
         r"^\s*(yes|yeah|yep|yup|ok(ay)?|sure|send( it| now)?|go ahead|"
         r"confirm(ed)?|do it|"
         r"haan?|ha|ji|bhej( do|o)?|haan bhej( do)?)\b[\s.!,]*"
-        r"((please|sir|ultron)[\s.!,]*){0,2}$"
+        r"((please|sir|roohu|ultron)[\s.!,]*){0,2}$"
     )
     assert ultron_brain._YES.pattern == old
     assert (
