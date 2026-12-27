@@ -108,7 +108,7 @@ LOCAL_MODEL = os.environ.get("OMNIROUTE_LOCAL_FALLBACK", "qwen3.5:2b")
 _YES = re.compile(
     rf"^\s*({languages.phrases('yes')})\b[\s.!,]*"
     # Up to two polite words, so "yes, please, Roohu" is long enough for Voice ID.
-    r"((please|sir|roohu)[\s.!,]*){0,2}$",
+    r"((please|sir|roohu|ultron)[\s.!,]*){0,2}$",
     re.I,
 )
 _NO = re.compile(rf"^\s*({languages.phrases('no')})\b", re.I)
