@@ -79,7 +79,7 @@ export function saveLink(l: PhoneLink): void {
       if (l[k]) secrets[k] = l[k];
       delete publicPart[k];
     }
-    void saveLinkSecrets(secrets, publicPart, full);
+    void saveLinkSecrets(secrets, publicPart, full).catch(() => undefined);
     return;
   }
   localStorage.setItem(LINK, JSON.stringify(full));
