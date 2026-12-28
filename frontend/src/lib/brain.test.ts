@@ -169,7 +169,7 @@ it('Gemma gets the rules, the last lines of the talk, and the picture', () => {
   const talk = Array.from({ length: 20 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `${i}` }));
   const a = gemmaArgs([ask[0], ...talk, ask[1]], 'data:image/jpeg;base64,QUJD');
   expect(a).toMatchObject({ system: 'rules', ask: 'What is this?', image: 'QUJD' });
-  expect(a.turns.map((t) => t.text)).toEqual(['12', '13', '14', '15', '16', '17', '18', '19']);
+  expect(a.turns.map((t) => t.text)).toEqual(['8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19']);
 });
 
 it('Google is asked directly, with a thinking level it accepts', () => {
@@ -225,4 +225,13 @@ it('says what to do when it fails', async () => {
   expect(await tryKey(link, 'nvidia', NV)).toMatch(/didn’t accept/);
   native.reply = (c) => { if (c.endsWith('|cloud')) throw '429'; }; // busy, but the key is right
   expect(await tryKey(link, 'nvidia', NV)).toBe('');
+});
+
+it('bounds Gemma context while keeping the newest conversation turns', () => {
+  const longTalk = Array.from({ length: 20 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `${i}:${'x'.repeat(2000)}` }));
+  const a = gemmaArgs([{ role: 'system', content: 'rules' }, ...longTalk, { role: 'user', content: 'current question' }], null);
+  expect(a.turns.length).toBeGreaterThan(0);
+  expect(a.turns.reduce((n, turn) => n + turn.text.length, 0)).toBeLessThanOrEqual(6000);
+  expect(a.turns.every((turn) => turn.text.length <= 1200)).toBe(true);
+  expect(a.ask).toBe('current question');
 });
