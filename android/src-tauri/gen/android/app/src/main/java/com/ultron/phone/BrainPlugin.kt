@@ -62,6 +62,11 @@ class GemmaArgs {
 }
 
 @InvokeArg
+class GemmaGetArgs {
+    var model: String = "gemma4"
+}
+
+@InvokeArg
 class OpenArgs {
     var page: String = ""
 }
@@ -132,7 +137,11 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
     // ---------------------------------------------------------------- gemma
     private val prefs = activity.getSharedPreferences("gemma", Context.MODE_PRIVATE)
     private val downloads = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-    private val model get() = File(activity.getExternalFilesDir(null), "gemma.litertlm")
+    private val selectedModel get() = prefs.getString(MODEL, "gemma4") ?: "gemma4"
+    private val model get() = File(activity.getExternalFilesDir(null), if (selectedModel == "gemma3-1b") "gemma3-1b.litertlm" else "gemma.litertlm")
+    private val modelSize get() = if (selectedModel == "gemma3-1b") GEMMA3_SIZE else GEMMA4_SIZE
+    private val modelSha get() = if (selectedModel == "gemma3-1b") GEMMA3_SHA256 else GEMMA4_SHA256
+    private val modelUrl get() = if (selectedModel == "gemma3-1b") GEMMA3_URL else GEMMA4_URL
     /** Android may save it as gemma-1.part, after a restart for example: clear them all, or 2.5 GB stays behind. */
     private fun clearParts() = activity.getExternalFilesDir(null)?.listFiles { f -> f.name.endsWith(".part") }?.forEach { it.delete() }
     private val lock = Any()
@@ -191,7 +200,10 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
                         stopNow = { stopped = true; c.cancelProcess() }
                         if (stopped) throw InterruptedException()
                         val ask = buildList {
-                            if (args.image.isNotEmpty()) add(Content.ImageBytes(Base64.decode(args.image, Base64.DEFAULT)))
+                            if (args.image.isNotEmpty()) {
+                if (selectedModel == "gemma3-1b") throw IllegalArgumentException("Gemma 3 1B is text-only. Add a vision-capable AI key to understand pictures.")
+                add(Content.ImageBytes(Base64.decode(args.image, Base64.DEFAULT)))
+            }
                             add(Content.Text(args.ask))
                         }
                         if (onGpu) strike()
@@ -226,11 +238,16 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun gemmaget(invoke: Invoke) {
+        val args = invoke.parseArgs(GemmaGetArgs::class.java)
+        if (args.model !in setOf("gemma4", "gemma3-1b")) return invoke.reject("Unknown Gemma model")
         val dir = activity.getExternalFilesDir(null) ?: return invoke.reject("This phone has no storage for it")
         downloads.remove(prefs.getLong(ID, -1))
         clearParts()
-        if (dir.usableSpace < SIZE + 500_000_000) return invoke.reject("Gemma needs 3 GB of free space. Clear some and try again.")
-        val r = DownloadManager.Request(Uri.parse(MODEL_URL))
+        val required = if (args.model == "gemma3-1b") GEMMA3_SIZE else GEMMA4_SIZE
+        val url = if (args.model == "gemma3-1b") GEMMA3_URL else GEMMA4_URL
+        if (dir.usableSpace < required + 300_000_000) return invoke.reject("Not enough free storage. Clear space and try again.")
+        if (!prefs.edit().putString(MODEL, args.model).commit()) return invoke.reject("Could not save the selected model.")
+        val r = DownloadManager.Request(Uri.parse(url))
             .setTitle("Gemma for Roohu")
             .setDescription("Downloading the verified on-device AI model")
             .setMimeType("application/octet-stream")
@@ -257,13 +274,14 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
         }.totalMem
         out.put("lowMemory", ram < 5_500_000_000) // phones sold as "6 GB" report a little less
         out.put("done", 0)
+        out.put("model", selectedModel)
         out.put("state", when {
             model.exists() -> "ready"
             checking -> "checking"
             else -> downloads.query(DownloadManager.Query().setFilterById(prefs.getLong(ID, -1))).use { q ->
                 fun num(column: String) = q.getLong(q.getColumnIndexOrThrow(column))
                 if (!q.moveToFirst()) return@use if (prefs.getBoolean(FAILED, false)) "failed" else "none"
-                out.put("done", num(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR).toDouble() / SIZE)
+                out.put("done", num(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR).toDouble() / modelSize)
                 val status = num(DownloadManager.COLUMN_STATUS).toInt()
                 val reason = num(DownloadManager.COLUMN_REASON).toInt()
                 out.put("downloadReason", reason)
@@ -293,7 +311,7 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
                     val buf = ByteArray(1 shl 20)
                     while (true) { val n = f.read(buf); if (n < 0) break; sha.update(buf, 0, n) }
                 }
-                val ok = sha.digest().joinToString("") { "%02x".format(it) } == SHA256 && part.renameTo(model)
+                val ok = sha.digest().joinToString("") { "%02x".format(it) } == modelSha && part.renameTo(model)
                 if (!ok) prefs.edit().putBoolean(FAILED, true).commit()
             } catch (_: Exception) {
                 prefs.edit().putBoolean(FAILED, true).commit()
@@ -313,6 +331,7 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
                 downloads.remove(prefs.getLong(ID, -1))
                 clearParts()
                 model.delete()
+                File(activity.getExternalFilesDir(null), "gemma3-1b.litertlm").delete()
                 prefs.edit().clear().commit()
             }
             invoke.resolve()
@@ -433,10 +452,14 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
             "privacy" to "https://github.com/roohukhan01-designer/RoohuApp-updated#privacy",
             "credits" to "https://github.com/roohukhan01-designer/RoohuApp-updated/blob/main/android/CREDITS.md",
         )
-        // Gemma 4 E2B (Apache 2.0), text and pictures, pinned to one published version.
-        const val MODEL_URL = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/c6a1202a829ddd234650c1adaebfa7215c935c8b/gemma-4-E2B-it.litertlm"
-        const val SIZE = 2_481_831_936L
-        const val SHA256 = "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415"
+        // Gemma 4 E2B: text + images. Gemma 3 1B: smaller text-only option.
+        const val GEMMA4_URL = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/c6a1202a829ddd234650c1adaebfa7215c935c8b/gemma-4-E2B-it.litertlm"
+        const val GEMMA4_SIZE = 2_481_831_936L
+        const val GEMMA4_SHA256 = "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415"
+        const val GEMMA3_URL = "https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/d448835d84411a08f577e25f3afebe528402d73b/Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm"
+        const val GEMMA3_SIZE = 584_417_280L
+        const val GEMMA3_SHA256 = "1325ae366d31950f137c9c357b9fa89448b176d76998180c08ceaca78bba98be"
+        const val MODEL = "model"
         const val ID = "download"
         const val FAILED = "failed"
         const val GPU_STRIKES = "gpu_strikes"
