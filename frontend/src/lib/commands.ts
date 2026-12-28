@@ -97,7 +97,7 @@ const RULES: Rule[] = [
     const on = m[1].match(/^(.{2,}) (?:on|in|with) (youtube music|youtube|spotify)$/i);
     const raw = (on ? on[1] : m[1]).trim();
     if (/^(?:me )?(?:(?:any|some|a|the|random) )*(?:music|songs?|tracks?|something)$/i.test(raw)) {
-      return { action: 'musicchoice', ...(on && { app: on[2].toLowerCase().replace(/\\s+/g, '_') }) };
+      return { action: 'musicchoice', ...(on && { app: on[2].toLowerCase().replace(/\s+/g, '_') }) };
     }
     const what = (on ? on[1] : m[1])
       .replace(/^me /i, '')
