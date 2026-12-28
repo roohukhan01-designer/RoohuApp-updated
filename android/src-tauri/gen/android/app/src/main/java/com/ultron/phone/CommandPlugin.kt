@@ -144,7 +144,7 @@ class CommandPlugin(private val activity: Activity) : Plugin(activity) {
         // The dialer opens with the number: you press call.
         "call" -> if (!Regex("""\+?\d{3,15}""").matches(a.text)) null else { go(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", a.text, null))); "Press call when you're ready." }
         "playthis" -> play(a.text.take(100), a.app)
-        "musicchoice" -> chooseMusic()
+        "musicchoice" -> chooseMusic(a.text.take(100).ifBlank { "popular songs" }, a.app)
         else -> null
     }
 
@@ -271,7 +271,11 @@ class CommandPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     /** Ask once whether a generic music request means a file on this phone or online music. */
-    private fun chooseMusic(query: String = "popular songs"): String {
+    private fun chooseMusic(query: String = "popular songs", app: String? = null): String {
+        // If the user named a service, go straight to its search instead of asking again.
+        if (!app.isNullOrBlank()) {
+            return play(query, app) ?: "I couldn't open $app. Check that it is installed."
+        }
         Handler(Looper.getMainLooper()).post {
             AlertDialog.Builder(activity)
                 .setTitle("Where should I find your song?")
