@@ -2,7 +2,6 @@ package com.ultron.phone
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.app.SearchManager
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -15,7 +14,6 @@ import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
 import android.provider.AlarmClock
-import android.provider.MediaStore
 import android.provider.Settings
 import android.view.KeyEvent
 import app.tauri.annotation.Command
@@ -318,36 +316,16 @@ class CommandPlugin(private val activity: Activity) : Plugin(activity) {
             "youtube" -> "com.google.android.youtube"
             else -> return null
         }
-        // Ask the music app to play the query directly first. Apps that don't support
-        // Android's media-search action get a service-specific search page instead.
-        val media = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
-            .putExtra(SearchManager.QUERY, what)
-            .setPackage(packageName)
+        // Open the selected service's own search directly. Android's generic
+        // MEDIA_PLAY_FROM_SEARCH intent is ignored by several music apps: it can
+        // launch their home screen without playing anything. Never pretend that
+        // opening an app means a song started.
         val search = Intent(Intent.ACTION_VIEW, Uri.parse(target)).setPackage(packageName)
         return try {
-            try {
-                go(media)
-                // Some apps accept the generic media-search intent but only open their
-                // home screen. If no audio starts, move to that app's own search instead
-                // of leaving the user at a dead end or silently opening Chrome.
-                Handler(Looper.getMainLooper()).postDelayed({
-                    if (!audio.isMusicActive) {
-                        try {
-                            go(search)
-                            android.widget.Toast.makeText(activity, "$app did not start playback. Choose a result to play.", android.widget.Toast.LENGTH_LONG).show()
-                        } catch (_: ActivityNotFoundException) {
-                            android.widget.Toast.makeText(activity, "$app could not open its music search.", android.widget.Toast.LENGTH_LONG).show()
-                        }
-                    }
-                }, 2500)
-                "Sent $app a play request. I’ll check whether playback starts; if not, I’ll show its search results."
-            } catch (_: ActivityNotFoundException) {
-                go(search)
-                "Opened $app search for $what. Choose a result to start playing."
-            }
+            go(search)
+            "Opened $app search for $what. Choose a result to start playing."
         } catch (_: ActivityNotFoundException) {
-            // Do not silently fall back to a browser: that is how a music request can
-            // end up in Chrome instead of the music app the user chose.
+            // Do not silently fall back to Chrome: the user chose this music service.
             "$app isn't installed or can't open music searches. Install it or choose another music source."
         }
     }
