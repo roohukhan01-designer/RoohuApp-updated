@@ -399,6 +399,18 @@ class PilotService : AccessibilityService() {
                 override fun onSuccess(screenshot: ScreenshotResult) {
                     val hardware = screenshot.hardwareBuffer
                     try {
+                        // The foreground app can change between read() and Android's async
+                        // screenshot callback. Re-check it here so a transition into a
+                        // blocked app cannot leak its pixels to the model.
+                        val activePackages = windows
+                            .filter { it.isActive && it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+                            .mapNotNull { it.root?.packageName?.toString() }
+                        if (activePackages.isEmpty() || activePackages.any { pkg ->
+                                PilotRules.blocked(pkg, runCatching { appName(pkg) }.getOrDefault(pkg))
+                            } || screen.pkg !in activePackages) {
+                            Log.w("RoohuPilot", "Screen changed or became private; skipping screenshot")
+                            return
+                        }
                         val bitmap = Bitmap.wrapHardwareBuffer(hardware, screenshot.colorSpace) ?: return
                         val scale = minOf(1f, 1024f / maxOf(bitmap.width, bitmap.height))
                         val scaled = if (scale < 1f) Bitmap.createScaledBitmap(
