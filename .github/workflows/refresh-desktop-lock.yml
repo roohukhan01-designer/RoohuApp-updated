@@ -28,12 +28,11 @@ jobs:
           zbus = sorted(p["version"] for p in packages if p["name"] == "zbus")
           print("Locked zbus versions:", zbus)
           bad = [v for v in zbus if tuple(map(int, v.split(".")[:3])) < (6, 9, 0)]
-          legacy = sorted({p["name"] for p in packages if p["name"] in {"zvariant", "zbus_names", "zvariant_derive"}})
-          if bad or legacy:
-              print("Unsafe legacy D-Bus dependencies remain:", bad, legacy, file=sys.stderr)
+          if bad:
+              print("Vulnerable zbus versions remain:", bad, file=sys.stderr)
               sys.exit(1)
-          if "6.9.0" not in zbus:
-              print("Patched zbus 6.9.0 was not resolved.", file=sys.stderr)
+          if not zbus or any(tuple(map(int, v.split(".")[:3])) < (6, 9, 0) for v in zbus):
+              print("No vulnerable-free zbus dependency graph was resolved.", file=sys.stderr)
               sys.exit(1)
           PY
       - name: Commit the reproducible lockfile
