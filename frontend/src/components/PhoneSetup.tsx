@@ -214,19 +214,22 @@ export function KeyStep({ link, onSave }: { link: PhoneLink; onSave: (l: PhoneLi
 
 export function GemmaStep({ link, gemma, onSave, onDone }: { link: PhoneLink; gemma: GemmaState | null; onSave: (l: PhoneLink) => void; onDone?: () => void }) {
   const [note, setNote] = useState('');
+  const [choice, setChoice] = useState<'gemma4' | 'gemma3-1b'>('gemma4');
   const s = gemma?.state ?? 'none';
   const pct = Math.min(100, Math.round((gemma?.done ?? 0) * 100));
   const reason = gemmaDownloadReason(gemma?.downloadReason);
   const diagnostic = gemma?.downloadReason == null ? reason : `${reason || 'Android download reason'} (code ${gemma.downloadReason}, status ${gemma.downloadStatus ?? 'unknown'})`;
-  const get = () => (setNote(''), void gemmaGet().catch((e) => setNote(errorText(e))));
+  const get = (model: 'gemma4' | 'gemma3-1b') => (setNote(''), void gemmaGet(model).catch((e) => setNote(errorText(e))));
   return (
     <>
-      <p>Google’s free AI runs inside your phone. It answers and sees pictures without internet, and nothing you say leaves the phone. Cloud keys are smarter and easier on the battery.</p>
+      <p>Choose a local AI model. Both run offline after download. Nothing you say leaves the phone. Cloud keys are usually smarter and easier on storage.</p>
       {gemma?.lowMemory && s !== 'ready' && <p className="pu-warn">This phone has less than 6 GB of memory, so Gemma may be very slow or close by itself. A free key works better here.</p>}
       {(s === 'none' || s === 'failed') && (
         <>
           {s === 'failed' && !note && <p role="status">The download didn’t finish. {diagnostic || 'Check Wi-Fi and free storage, then try again.'}</p>}
-          <button className="jv-reset jv-go" onClick={get}>Download (2.5 GB, on Wi‑Fi)</button>
+          <button className={choice === 'gemma4' ? 'jv-reset jv-go' : 'jv-reset'} onClick={() => setChoice('gemma4')}>Gemma 4 E2B · 2.5 GB · text + pictures</button>
+          <button className={choice === 'gemma3-1b' ? 'jv-reset jv-go' : 'jv-reset'} onClick={() => setChoice('gemma3-1b')}>Gemma 3 1B · 584 MB · text only</button>
+          <button className="jv-reset jv-go" onClick={() => get(choice)}>Download selected model (Wi-Fi)</button>
         </>
       )}
       {(s === 'loading' || s === 'waiting' || s === 'checking') && (
@@ -239,6 +242,7 @@ export function GemmaStep({ link, gemma, onSave, onDone }: { link: PhoneLink; ge
       )}
       {s === 'ready' && (
         <>
+          <p role="status">{gemma?.model === 'gemma3-1b' ? 'Gemma 3 1B is ready. It understands text, not pictures.' : 'Gemma 4 E2B is ready. It understands text and pictures.'}</p>
           <label className="pu-check">
             <input type="checkbox" checked={link.gemmaFirst} onChange={(e) => onSave({ ...link, gemmaFirst: e.target.checked })} />
             <span><b>Always use Gemma first</b><small>Off: Gemma steps in when there is no internet or no key.</small></span>
