@@ -90,10 +90,11 @@ object PilotRules {
             "turned", "enabled", "disabled", "selected", "saved", "liked", "sent", "posted", "shared",
             "found", "searched", "showing", "your", "the", "that", "this", "with", "from", "into",
             "screen", "request", "success", "result", "now", "already", "please")
-        val evidence = summary.lowercase().replace(Regex("[^\\p{L}\\p{N} ]"), " ")
-            .split(Regex("\\s+")).filter { it.length >= 4 && it !in ignored }
+        fun normalize(value: String) = value.lowercase().replace(Regex("wi[\\s-]?fi"), "wifi")
+            .replace(Regex("[^\\p{L}\\p{N} ]"), " ")
+        val evidence = normalize(summary).split(Regex("\\s+")).filter { it.length >= 4 && it !in ignored }
         if (evidence.isEmpty()) return false
-        val visible = screen.lowercase().replace(Regex("[^\\p{L}\\p{N} ]"), " ")
+        val visible = normalize(screen)
         return evidence.any { it in visible }
     }
 
