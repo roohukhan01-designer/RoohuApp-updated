@@ -243,6 +243,7 @@ export function GemmaStep({ link, gemma, onSave, onDone }: { link: PhoneLink; ge
       {s === 'ready' && (
         <>
           <p role="status">{gemma?.model === 'gemma3-1b' ? 'Gemma 3 1B is ready. It understands text, not pictures.' : 'Gemma 4 E2B is ready. It understands text and pictures.'}</p>
+          <button className="jv-reset" onClick={() => get(gemma?.model === 'gemma3-1b' ? 'gemma4' : 'gemma3-1b')}>Download {gemma?.model === 'gemma3-1b' ? 'Gemma 4 E2B (2.5 GB)' : 'Gemma 3 1B (584 MB)'} instead</button>
           <label className="pu-check">
             <input type="checkbox" checked={link.gemmaFirst} onChange={(e) => onSave({ ...link, gemmaFirst: e.target.checked })} />
             <span><b>Always use Gemma first</b><small>Off: Gemma steps in when there is no internet or no key.</small></span>
