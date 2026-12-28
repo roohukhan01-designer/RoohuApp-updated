@@ -2,5 +2,5 @@
     <string name="app_name">"Roohu"</string>
     <string name="main_activity_title">"Roohu"</string>
     <string name="pilot_name">Roohu Pilot</string>
-    <string name="pilot_about">Lets Roohu read the screen, tap and type for you, only while it does something you asked for in Roohu. The words on the screen then go to the AI you chose. It asks before sending, buying or deleting, never types passwords, and stays out of banking apps. Stop it with the STOP button.</string>
+    <string name="pilot_about">Lets Roohu read screen text and screenshots, tap and type for you, only while it does something you asked for in Roohu. Screen text and screenshots may be sent to the AI you chose while Pilot is active. Android may block secure screens. It asks before sending, buying or deleting, never types passwords, and stays out of banking apps. Stop it with the STOP button.</string>
 </resources>
