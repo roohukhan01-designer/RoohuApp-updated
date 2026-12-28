@@ -231,7 +231,7 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
             } catch (e: Throwable) {
                 if (stopped && onGpu) clearStrikes() // you stopped it, it didn't crash
                 Log.w("Roohu", "Gemma", e) // the engine's own words help nobody on screen
-                invoke.reject(if (stopped) "Stopped" else "Gemma couldn’t run on this phone. Close other apps and try again, or add a free AI key.")
+                invoke.reject(if (stopped) "Stopped" else e.message?.takeIf { it.startsWith("Gemma 3 1B is text-only") } ?: "Gemma couldn’t run on this phone. Close other apps and try again, or add a free AI key.")
             }
         }
     }
