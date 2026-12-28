@@ -61,6 +61,7 @@ const PAGES: Record<string, string> = {
 
 type Rule = [string, (m: RegExpMatchArray, now: Date) => Command | null];
 const RULES: Rule[] = [
+  ['play (?:the |this |my )?(?:song|track|playback|audio)', () => ({ action: 'resume' })],
   [`(?:pause|stop|halt)(?: playing)? ${PIECE}|pause|stop playing`, () => ({ action: 'pause' })],
   [`(?:resume|continue|unpause)(?: playing)? ${PIECE}`, () => ({ action: 'play' })],
   ['(?:open|find|start) (?:any |some |a |the )?(?:music|songs?|tracks?)', () => ({ action: 'musicchoice' })],
