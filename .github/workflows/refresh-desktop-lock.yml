@@ -25,6 +25,9 @@ jobs:
           import tomllib
           from pathlib import Path
           packages = tomllib.loads(Path("frontend/src-tauri/Cargo.lock").read_text())["package"]
+          if not any(p["name"] == "roohu-desktop" for p in packages):
+              print("Cargo.lock does not contain the renamed roohu-desktop package; refusing stale lockfile.", file=sys.stderr)
+              sys.exit(1)
           zbus = sorted(p["version"] for p in packages if p["name"] == "zbus")
           print("Locked zbus versions:", zbus)
           bad = [v for v in zbus if tuple(map(int, v.split(".")[:3])) < (6, 9, 0)]
