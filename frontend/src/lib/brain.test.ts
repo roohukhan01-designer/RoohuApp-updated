@@ -132,15 +132,26 @@ describe('answers', () => {
     expect(f).not.toHaveBeenCalled();
     expect(native.calls[0][1].url).toBe('https://integrate.api.nvidia.com/v1/chat/completions');
   });
-  it('OpenRouter is called directly, across split packets', async () => {
-    const text = `${sse('One ')}\n\n${sse('two.')}\n\ndata: [DONE]\n\n`;
-    vi.stubGlobal('fetch', async () => new Response(new ReadableStream({
-      start(c) {
-        for (const part of text.match(/[\s\S]{1,17}/g)!) c.enqueue(new TextEncoder().encode(part));
-        c.close();
-      },
-    })));
-    expect(await all(routes(link, { openrouter: OR }, ask, null, false)[0])).toBe('One two.');
+  it('OpenRouter uses the native HTTPS bridge on Android', async () => {
+    const f = vi.fn();
+    vi.stubGlobal('fetch', f);
+    native.reply = (c, a) => {
+      const { onmessage } = (a as Out).onData;
+      if (c.endsWith('|cloud')) [{ text: sse('One ') }, { text: sse('two.') }, { end: true }].forEach((m) => onmessage(m));
+    };
+    const [route] = routes(link, { openrouter: OR }, ask, null, false);
+    expect(await all(route)).toBe('One two.');
+    expect(f).not.toHaveBeenCalled();
+    expect(native.calls[0][1].url).toBe('https://openrouter.ai/api/v1/chat/completions');
+  });
+  it('Google uses the native HTTPS bridge on Android', async () => {
+    native.reply = (c, a) => {
+      const { onmessage } = (a as Out).onData;
+      if (c.endsWith('|cloud')) [{ text: sse('OK') }, { end: true }].forEach((m) => onmessage(m));
+    };
+    const [route] = routes({ ...link, google: GO }, {}, ask, null, false);
+    expect(await all(route)).toBe('OK');
+    expect(native.calls[0][1].url).toBe('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
   });
   it('a refused key and a stop both end it', async () => {
     native.reply = (c) => { if (c.endsWith('|cloud')) throw '401'; };
