@@ -290,7 +290,9 @@ class CommandPlugin(private val activity: Activity) : Plugin(activity) {
                     } else {
                         val app = when (choice) { 1 -> "spotify"; 2 -> "youtube_music"; else -> "youtube" }
                         val opened = play(query, app)
-                        if (opened == null) android.widget.Toast.makeText(activity, "Couldn't open that music app.", android.widget.Toast.LENGTH_SHORT).show()
+                        if (opened == null || opened.contains("isn't installed")) {
+                            android.widget.Toast.makeText(activity, opened ?: "Couldn't open that music app.", android.widget.Toast.LENGTH_SHORT).show()
+                        }
                     }
                 }
                 .setNegativeButton("Cancel", null)
