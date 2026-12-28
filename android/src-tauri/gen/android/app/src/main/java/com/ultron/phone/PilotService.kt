@@ -5,6 +5,7 @@ import android.accessibilityservice.GestureDescription
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Path
 import android.graphics.PixelFormat
@@ -16,6 +17,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.util.Base64
+import android.util.Log
+import android.view.Display
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.WindowManager
@@ -25,9 +29,11 @@ import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.SynchronousQueue
 import java.util.concurrent.TimeUnit
 import org.json.JSONArray
@@ -116,8 +122,10 @@ class PilotService : AccessibilityService() {
                 // Nothing at all from the start: an app update can leave Android's switch on but dead.
                 return if (did.isEmpty() && screen.pkg.isEmpty()) "Android isn't showing me your screen. In its Accessibility settings, switch Roohu Pilot off and on again."
                 else "I can't see this screen, Android keeps it private. Please do this part yourself."
+            show("Reading screen (shared with your AI)", listOf("STOP"))
+            val picture = screenshotBase64(screen)
             show("Thinking", listOf("STOP"))
-            val reply = ask(routes, "Request: $request\n\nDone so far:\n${did.takeLast(12).joinToString("\n").ifEmpty { "(nothing yet)" }}\n\nScreen now:\n${screen.text}")
+            val reply = ask(routes, "Request: $request\n\nDone so far:\n${did.takeLast(12).joinToString("\n").ifEmpty { "(nothing yet)" }}\n\nScreen now:\n${screen.text}", picture)
             if (BuildConfig.DEBUG) android.util.Log.d("UltronPilot", "SCREEN\n${screen.text}\nREPLY\n$reply") // never in a release: screens hold personal text
             var acted = false
             for (line in PilotRules.commands(reply)) {
@@ -376,8 +384,58 @@ class PilotService : AccessibilityService() {
         check()
     }
 
+    // ------------------------------------------------------------- screenshot
+    /**
+     * API 30+ accessibility screenshots. Only captured during an explicit Pilot task.
+     * Skip password fields; Android also rejects secure windows. The image is resized
+     * and sent only to the selected vision-capable AI routes, never stored on disk.
+     */
+    private fun screenshotBase64(screen: Screen): String? {
+        if (android.os.Build.VERSION.SDK_INT < 30 || screen.items.any { it.node.isPassword }) return null
+        val finished = CountDownLatch(1)
+        var encoded: String? = null
+        try {
+            takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+                override fun onSuccess(screenshot: ScreenshotResult) {
+                    val hardware = screenshot.hardwareBuffer
+                    try {
+                        val bitmap = Bitmap.wrapHardwareBuffer(hardware, screenshot.colorSpace) ?: return
+                        val scale = minOf(1f, 1024f / maxOf(bitmap.width, bitmap.height))
+                        val scaled = if (scale < 1f) Bitmap.createScaledBitmap(
+                            bitmap,
+                            (bitmap.width * scale).toInt().coerceAtLeast(1),
+                            (bitmap.height * scale).toInt().coerceAtLeast(1),
+                            true,
+                        ) else bitmap
+                        ByteArrayOutputStream().use { out ->
+                            scaled.compress(Bitmap.CompressFormat.JPEG, 65, out)
+                            encoded = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+                        }
+                        if (scaled !== bitmap) scaled.recycle()
+                        bitmap.recycle()
+                    } catch (e: Exception) {
+                        Log.w("RoohuPilot", "Could not prepare screen image", e)
+                    } finally {
+                        hardware.close()
+                        finished.countDown()
+                    }
+                }
+
+                override fun onFailure(errorCode: Int) {
+                    Log.w("RoohuPilot", "Android blocked screen capture: $errorCode")
+                    finished.countDown()
+                }
+            })
+            if (!finished.await(4, TimeUnit.SECONDS)) return null
+        } catch (e: Exception) {
+            Log.w("RoohuPilot", "Screen capture unavailable", e)
+            return null
+        }
+        return encoded
+    }
+
     // --------------------------------------------------------------- asking
-    private fun ask(routes: MutableList<PilotRoute>, user: String): String {
+    private fun ask(routes: MutableList<PilotRoute>, user: String, image: String?): String {
         refused = 0
         val said = PilotRules.quickest(routes, 6_000, { check(); SystemClock.sleep(2_000) }) { r ->
             check()
@@ -392,7 +450,12 @@ class PilotService : AccessibilityService() {
                 c.doOutput = true
                 c.setRequestProperty("Content-Type", "application/json")
                 c.setRequestProperty("Authorization", "Bearer ${r.key}")
-                val messages = JSONArray().put(JSONObject().put("role", "system").put("content", PilotRules.PROMPT)).put(JSONObject().put("role", "user").put("content", user))
+                val userContent: Any = if (image.isNullOrBlank()) user else JSONArray()
+                    .put(JSONObject().put("type", "text").put("text", user))
+                    .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/jpeg;base64,$image")))
+                val messages = JSONArray()
+                    .put(JSONObject().put("role", "system").put("content", PilotRules.PROMPT))
+                    .put(JSONObject().put("role", "user").put("content", userContent))
                 val body = JSONObject(r.body.toString()).put("messages", messages).put("stream", false)
                 c.outputStream.use { it.write(body.toString().toByteArray()) }
                 if (c.responseCode != 200) { refused = c.responseCode; return@quickest null }
