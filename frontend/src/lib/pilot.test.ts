@@ -11,7 +11,7 @@ vi.mock('@tauri-apps/api/core', () => ({
 }));
 
 import { loadLink } from './phone';
-import { fly, pilotRoutes } from './pilot';
+import { fly, pilotRoutes, isPhoneActionRequest } from './pilot';
 
 const NV = `nvapi-${'a'.repeat(40)}`;
 const link = { ...loadLink(), nvidia: NV, gemmaFirst: true };
@@ -47,4 +47,12 @@ it('keeps only models explicitly listed as Pilot vision routes', () => {
     'gemini-3.8-flash',
   ]));
   expect(models).not.toContain('custom-model');
+});
+
+it('recognizes direct phone actions but not how-to questions', () => {
+  expect(isPhoneActionRequest('Roohu, open Instagram and like the latest post')).toBe(true);
+  expect(isPhoneActionRequest('please turn on Wi-Fi')).toBe(true);
+  expect(isPhoneActionRequest('download this file')).toBe(true);
+  expect(isPhoneActionRequest('How do I open Instagram?')).toBe(false);
+  expect(isPhoneActionRequest('What is Spotify?')).toBe(false);
 });
