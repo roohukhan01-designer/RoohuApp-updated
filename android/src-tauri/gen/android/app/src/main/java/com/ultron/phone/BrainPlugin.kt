@@ -410,7 +410,7 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     private companion object {
-        val CLOUDS = setOf("integrate.api.nvidia.com", "api.anthropic.com", "api.z.ai")
+        val CLOUDS = setOf("integrate.api.nvidia.com", "api.anthropic.com", "api.z.ai", "openrouter.ai", "generativelanguage.googleapis.com", "api.openai.com")
         val PAGES = mapOf(
             "openrouter" to "https://openrouter.ai/settings/keys",
             "nvidia" to "https://build.nvidia.com/settings/api-keys",
