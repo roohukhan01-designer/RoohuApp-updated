@@ -11,7 +11,7 @@ export const allowPilot = () => invoke('plugin:ultronpilot|allow').catch(() => u
 /** The clouds that may drive, in your order. Gemma is too slow for it, so it never does. */
 export const pilotRoutes = (link: PhoneLink, pc = pcKeys()) =>
   routes(link, pc, [], 'data:image/jpeg;base64,', false, { temperature: 0, max_tokens: 400 }, true).flatMap((r) =>
-    'url' in r ? [{ url: r.url, key: r.key, body: JSON.stringify(r.body) }] : [],
+    'url' in r && r.vision ? [{ url: r.url, key: r.key, body: JSON.stringify(r.body) }] : [],
   );
 
 /** Does the request; resolves to what Roohu says at the end. */
