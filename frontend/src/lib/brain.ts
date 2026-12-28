@@ -192,7 +192,7 @@ async function* native(command: string, args: object, signal: AbortSignal): Asyn
   }
 }
 
-const NO_CORS = /^https:\/\/(integrate\.api\.nvidia\.com|api\.anthropic\.com|api\.z\.ai)\//; // refuse web pages
+const NO_CORS = /^https:\/\/(integrate\.api\.nvidia\.com|api\.anthropic\.com|api\.z\.ai|openrouter\.ai|generativelanguage\.googleapis\.com|api\.openai\.com)\//; // use the native HTTPS bridge on Android; refuse web pages
 
 async function* web(url: string, key: string, body: string, signal: AbortSignal): AsyncGenerator<string> {
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body, signal });
