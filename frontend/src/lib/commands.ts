@@ -92,14 +92,14 @@ const RULES: Rule[] = [
   // A number only: names need the contacts permission, which comes later.
   ['(?:call|dial|phone) (\\+?[\\d ()-]{3,20})', (m) => ({ action: 'call', text: m[1].replace(/[^\d+]/g, '') })],
   ['play (?!(?:me |a |an |the |some |any |my )*(?:games?|quiz|chess|cards|trivia|music|songs?|videos?|something|anything|along|with|it|that|this|them|one|store)$)(?!.*\\b(?:game|quiz|chess|with me|and then)\\b)(.{2,80})', (m) => {
-    const on = m[1].match(/^(.{2,}) (?:on|in|with) (youtube|spotify)$/i);
+    const on = m[1].match(/^(.{2,}) (?:on|in|with) (youtube music|youtube|spotify)$/i);
     const what = (on ? on[1] : m[1])
       .replace(/^me /i, '')
       // "any song of X", "a X song": you want X, any song of theirs.
       .replace(/^(?:(?:any|a|an|one|the|this|some) )?(?:(?:song|track|video)s? (?:called|named|of|by|from) )/i, '')
       .replace(/^(?:any|a|some|one) (.+?) (?:song|track)s?$/i, '$1')
       .trim();
-    return what.split(/\s+/).length > 10 ? null : { action: 'playthis', text: what, ...(on && { app: on[2].toLowerCase() }) };
+    return what.split(/\s+/).length > 10 ? null : { action: 'playthis', text: what, ...(on && { app: on[2].toLowerCase().replace(/\\s+/g, '_') }) };
   }],
   // Last, and only when the phone really has such an app: "open the door" goes to the AI.
   ["(?:what|which) apps (?:do i have|are (?:installed|on my phone))(?: installed)?|(?:list|show)(?: me)? my apps", () => ({ action: 'myapps' })],
@@ -130,7 +130,7 @@ export function parseCommand(said: string, linked = false, now = new Date()): Co
   if (linked && !ON_PHONE.test(words)) return null;
   // "open Spotify and play X" is one request: play X on Spotify.
   const text = words.replace(ON_PHONE, '').trim()
-    .replace(/^(?:open|launch|start) (spotify|youtube)(?: app)?,? (?:and |then )+(play .+)$/i, '$2 on $1');
+    .replace(/^(?:open|launch|start) (spotify|youtube(?: music)?)(?: app)?,? (?:and |then )+(play .+)$/i, '$2 on $1');
   for (const [pattern, act] of RULES) {
     const m = text.match(new RegExp(`^(?:${pattern})$`, 'iu'));
     const command = m && act(m, now);
