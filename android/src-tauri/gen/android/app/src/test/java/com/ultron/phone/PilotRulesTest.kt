@@ -131,6 +131,15 @@ class PilotRulesTest {
         assertTrue("Try again" in PilotRules.silent(503))
     }
 
+    @Test fun screenshotsRequireTheSameSafeForegroundApp() {
+        val safe: (String) -> Boolean = { it == "com.bank.app" || it == "com.password.app" }
+        assertTrue(PilotRules.screenshotAllowed("com.music.app", listOf("com.music.app"), safe))
+        assertFalse(PilotRules.screenshotAllowed("com.music.app", listOf("com.password.app"), safe))
+        assertFalse(PilotRules.screenshotAllowed("com.music.app", listOf("com.music.app", "com.bank.app"), safe))
+        assertFalse(PilotRules.screenshotAllowed("com.music.app", emptyList(), safe))
+        assertFalse(PilotRules.screenshotAllowed("", listOf("com.music.app"), safe))
+    }
+
     @Test fun completionNeedsVisibleEvidence() {
         assertTrue(PilotRules.completionEvidence("Settings is open.", "App: Settings\ntext \"Settings\""))
         assertTrue(PilotRules.completionEvidence("Wi-Fi is enabled.", "switch \"Wi-Fi\" on"))
