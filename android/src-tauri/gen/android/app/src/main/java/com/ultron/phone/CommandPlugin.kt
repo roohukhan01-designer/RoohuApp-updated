@@ -274,8 +274,8 @@ class CommandPlugin(private val activity: Activity) : Plugin(activity) {
     private fun chooseMusic(): String {
         Handler(Looper.getMainLooper()).post {
             AlertDialog.Builder(activity)
-                .setTitle("Where should I play music from?")
-                .setItems(arrayOf("Phone storage", "Online music")) { _, choice ->
+                .setTitle("Where should I find your song?")
+                .setItems(arrayOf("Phone storage", "Spotify", "YouTube Music", "YouTube")) { _, choice ->
                     if (choice == 0) {
                         val pick = Intent(Intent.ACTION_GET_CONTENT).apply { type = "audio/*" }
                         try {
@@ -284,40 +284,44 @@ class CommandPlugin(private val activity: Activity) : Plugin(activity) {
                             go(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type = "audio/*"; addCategory(Intent.CATEGORY_OPENABLE) })
                         }
                     } else {
-                        val search = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
-                            .putExtra(SearchManager.QUERY, "popular songs")
-                            .putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
-                        try {
-                            go(search)
-                        } catch (_: ActivityNotFoundException) {
-                            go(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=popular+songs")))
-                        }
+                        val app = when (choice) { 1 -> "spotify"; 2 -> "youtube_music"; else -> "youtube" }
+                        val opened = play("popular songs", app)
+                        if (opened == null) android.widget.Toast.makeText(activity, "Couldn't open that music app.", android.widget.Toast.LENGTH_SHORT).show()
                     }
                 }
                 .setNegativeButton("Cancel", null)
                 .show()
         }
-        return "Choose phone storage or online music."
+        return "Choose phone storage, Spotify, YouTube Music or YouTube."
     }
 
-    /** Your music app plays it; without one that takes a search, YouTube shows it. */
+    /** Open a search in the service the user chose. Search results are not falsely reported as playing. */
     private fun play(what: String, app: String): String? {
         if (what.isBlank()) return null
-        val ask = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).putExtra(SearchManager.QUERY, what).putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
-        // You named the app: ask that one, so Android doesn't make you pick.
-        val named = mapOf("spotify" to "com.spotify.music", "youtube" to "com.google.android.youtube")[app]
-        if (named != null) try {
-            go(Intent(ask).setPackage(named))
-            return "Asking ${app.replaceFirstChar { it.uppercase() }} to play $what."
-        } catch (_: ActivityNotFoundException) { /* not installed: use what there is */ }
+        val encoded = Uri.encode(what)
+        val target = when (app.lowercase()) {
+            "spotify" -> "spotify:search:$encoded"
+            "youtube_music" -> "https://music.youtube.com/search?q=$encoded"
+            "youtube" -> "https://www.youtube.com/results?search_query=$encoded"
+            else -> return null
+        }
+        val packageName = when (app.lowercase()) {
+            "spotify" -> "com.spotify.music"
+            "youtube_music" -> "com.google.android.apps.youtube.music"
+            "youtube" -> "com.google.android.youtube"
+            else -> return null
+        }
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(target)).setPackage(packageName)
         return try {
-            // With several music apps and no favourite, Android asks which one.
-            val asks = activity.packageManager.resolveActivity(ask, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == "android"
-            go(ask)
-            if (asks) "Pick the app that should play $what." else "Playing $what."
+            go(intent)
+            "Opened $app search for $what. Choose a result to start playing."
         } catch (_: ActivityNotFoundException) {
-            go(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=${Uri.encode(what)}")))
-            "Here is $what on YouTube."
+            try {
+                go(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
+                "Opened the online search for $what. Choose a result to start playing."
+            } catch (_: ActivityNotFoundException) {
+                null
+            }
         }
     }
 
