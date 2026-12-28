@@ -133,6 +133,9 @@ class PilotService : AccessibilityService() {
                     acted = true
                     break
                 }
+                if (step.cmd == "open" && !PilotRules.openAllowed(request, step.text)) {
+                    return "I didn't open ${step.text} because you didn't ask for that app. Tell me which app you want me to use."
+                }
                 if (step.cmd == "open" && did.any { it.startsWith("${line.trim()} -> $NO_APP") }) return "There is no app called ${step.text} on this phone."
                 // The same step on the same screen, three times: it isn't working.
                 same = if (line.trim() + screen.text == last) same + 1 else 1
