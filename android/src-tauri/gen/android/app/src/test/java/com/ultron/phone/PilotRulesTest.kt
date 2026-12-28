@@ -111,8 +111,9 @@ class PilotRulesTest {
     }
 
     @Test fun onlyOpensAppsThatMatchTheUsersRequest() {
-        assertTrue(PilotRules.openAllowed("play any song", "Spotify"))
-        assertTrue(PilotRules.openAllowed("play music", "YouTube Music"))
+        assertFalse(PilotRules.openAllowed("play any song", "Spotify"))
+        assertFalse(PilotRules.openAllowed("play music", "YouTube Music"))
+        assertTrue(PilotRules.openAllowed("play any song on Spotify", "Spotify"))
         assertFalse(PilotRules.openAllowed("play any song", "WhatsApp"))
         assertTrue(PilotRules.openAllowed("open WhatsApp", "WhatsApp"))
         assertTrue(PilotRules.openAllowed("navigate to Lahore Fort", "Google Maps"))
