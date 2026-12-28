@@ -208,12 +208,19 @@ async function* web(url: string, key: string, body: string, signal: AbortSignal)
   }
 }
 
-/** Gemma's request: the rules, the talk so far (its memory is small: the last 8 lines), the question. */
+/** Gemma's request: rules, recent conversation, and the current question. Keep context bounded for small phones. */
 export function gemmaArgs(messages: Msg[], image: string | null) {
   const talk = messages.filter((m) => m.role !== 'system');
+  let budget = 6000;
+  const turns = talk.slice(-13, -1).reverse().flatMap((m) => {
+    if (budget <= 0) return [];
+    const text = m.content.slice(-Math.min(1200, budget));
+    budget -= text.length;
+    return [{ role: m.role, text }];
+  }).reverse();
   return {
     system: messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n'),
-    turns: talk.slice(-9, -1).map((m) => ({ role: m.role, text: m.content })),
+    turns,
     ask: talk[talk.length - 1]?.content ?? '',
     image: image ? image.slice(image.indexOf(',') + 1) : '',
   };
