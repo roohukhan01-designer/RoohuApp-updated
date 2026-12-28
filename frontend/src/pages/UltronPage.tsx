@@ -25,7 +25,7 @@ import { answer, cloudNames, forgetPcKeys, gemmaState, pcKeys, routes as phoneRo
 import { hydrateVault } from '../lib/vault';
 import { parseCommand, runCommand } from '../lib/commands';
 import { routineCommand } from '../lib/routines';
-import { fly, allowPilot, pilotState } from '../lib/pilot';
+import { fly, allowPilot, pilotState, isPhoneActionRequest } from '../lib/pilot';
 import { facts, HANDS_NOTE, memoryCommand, memoryNote } from '../lib/skills';
 import { PhoneVision } from '../components/PhoneVision';
 import { IN_APP, VisionMode, visionFrame } from '../components/VisionMode';
@@ -1037,6 +1037,16 @@ export function UltronPage() {
         say({ role: 'ultron', text: did });
         go('speaking');
         await playBrowser(did, runId);
+        if (runId !== runIdRef.current) return;
+        abortRef.current = null;
+        return resume();
+      }
+      if (onPhone() && !flyingRef.current && isPhoneActionRequest(text) && (await pilotState()) === 'ready') {
+        const said = await fly(text, loadLink(), abort.signal);
+        if (runId !== runIdRef.current) return;
+        say({ role: 'ultron', text: said });
+        go('speaking');
+        await playBrowser(said, runId);
         if (runId !== runIdRef.current) return;
         abortRef.current = null;
         return resume();
