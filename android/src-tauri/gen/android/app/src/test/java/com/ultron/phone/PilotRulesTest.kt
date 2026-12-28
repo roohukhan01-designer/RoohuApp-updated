@@ -110,6 +110,16 @@ class PilotRulesTest {
         for (said in listOf("open camera settings", "open the door", "like the post in Instagram", "open Instagrammer", "scroll down", "")) assertNull(said, app(said))
     }
 
+    @Test fun onlyOpensAppsThatMatchTheUsersRequest() {
+        assertTrue(PilotRules.openAllowed("play any song", "Spotify"))
+        assertTrue(PilotRules.openAllowed("play music", "YouTube Music"))
+        assertFalse(PilotRules.openAllowed("play any song", "WhatsApp"))
+        assertTrue(PilotRules.openAllowed("open WhatsApp", "WhatsApp"))
+        assertTrue(PilotRules.openAllowed("navigate to Lahore Fort", "Google Maps"))
+        assertTrue(PilotRules.openAllowed("search the web for weather", "Chrome"))
+        assertFalse(PilotRules.openAllowed("write a poem", "WhatsApp"))
+    }
+
     @Test fun aSlowAiStillCounts() {
         assertEquals("slow", PilotRules.quickest(mutableListOf("slow", "broken"), 50, { error("no pause") }) { r -> if (r == "broken") error("away") else { Thread.sleep(300); r } })
     }
