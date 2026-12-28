@@ -23,11 +23,29 @@ const SECRET = /\b(passwords?|passcode|pin|otp|cvv|card number)\b|पासव�
 export function memoryCommand(said: string): string | null {
   const text = said.trim().replace(/^(?:(?:hey|ok|okay)\s+)?(?:roohu[\s,.!]+)?(?:please\s+)?/i, '').replace(/[\s.!?]+$/, '');
   const items = load();
+  // Save clear, durable self-introductions and preferences without requiring the
+  // user to say "remember". Questions and guesses do not match these full-sentence forms.
+  const profile = text.match(/^(my name is|call me|you can call me|i prefer|i like|i love|i am learning|i'm learning|i use|i am building|i'm building) (.{2,120})$/i);
+  if (profile) {
+    const value = `${profile[1][0].toUpperCase()}${profile[1].slice(1)} ${profile[2].trim()}`;
+    if (SECRET.test(value)) return 'I don’t keep passwords, codes or card numbers.';
+    const next = [...items.filter((x) => x.toLowerCase() !== value.toLowerCase()), value];
+    try {
+      save(next);
+      return `I’ll keep that in mind: ${value}.`;
+    } catch {
+      return 'I couldn’t save that right now. Your phone storage may be full.';
+    }
+  }
   let m = text.match(/^remember (?:that |this:? )?(.{3,200})$/i);
   if (m && !/^(?:me|when|how|the time|what|who|where|it|this|that)\b/i.test(m[1])) {
     if (SECRET.test(m[1])) return 'I don’t keep passwords, codes or card numbers.';
-    save([...items.filter((x) => x.toLowerCase() !== m![1].toLowerCase()), m[1]]);
-    return `I’ll remember: ${m[1]}.`;
+    try {
+      save([...items.filter((x) => x.toLowerCase() !== m![1].toLowerCase()), m[1]]);
+      return `I’ll remember: ${m[1]}.`;
+    } catch {
+      return 'I couldn’t save that right now. Your phone storage may be full.';
+    }
   }
   if (/^(?:what (?:do|did) you (?:know|remember)(?: about me)?|what have i (?:told|asked) you to remember)$/i.test(text))
     return items.length ? `You asked me to remember: ${items.join('; ')}.` : 'You haven’t asked me to remember anything yet.';
