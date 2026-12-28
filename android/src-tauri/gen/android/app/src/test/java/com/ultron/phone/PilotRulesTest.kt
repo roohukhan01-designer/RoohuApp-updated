@@ -132,12 +132,12 @@ class PilotRulesTest {
     }
 
     @Test fun completionNeedsVisibleEvidence() {
-        assertTrue(PilotRules.completionEvidence("Settings is open.", "App: Settings\\ntext \\"Settings\\""))
-        assertTrue(PilotRules.completionEvidence("Wi-Fi is enabled.", "switch \\"Wi-Fi\\" on"))
-        assertTrue(PilotRules.completionEvidence("The result is 1360.", "text \\"= 1360\\""))
-        assertFalse(PilotRules.completionEvidence("Liked 2 posts.", "text \\"Photogram\\""))
+        assertTrue(PilotRules.completionEvidence("Settings is open.", "App: Settings\ntext \"Settings\""))
+        assertTrue(PilotRules.completionEvidence("Wi-Fi is enabled.", "switch \"Wi-Fi\" on"))
+        assertTrue(PilotRules.completionEvidence("The result is 1360.", "text \"= 1360\""))
+        assertFalse(PilotRules.completionEvidence("Liked 2 posts.", "text \"Photogram\""))
         assertFalse(PilotRules.completionEvidence("Everything is done.", ""))
-        assertFalse(PilotRules.completionEvidence("The result is 9.", "button \\"9\\""))
+        assertFalse(PilotRules.completionEvidence("The result is 9.", "button \"9\""))
     }
 
     @Test fun aResultMustBeOnTheScreen() {
