@@ -84,6 +84,11 @@ object PilotRules {
      * meaningful word from the claimed result to be visible on the current
      * screen, and reject numeric answers that are not displayed there.
      */
+    /** A screenshot is shareable only while the exact screen we read is still foregrounded. */
+    fun screenshotAllowed(screenPackage: String, activePackages: List<String>, isBlocked: (String) -> Boolean): Boolean =
+        screenPackage.isNotBlank() && activePackages.isNotEmpty() &&
+            screenPackage in activePackages && activePackages.none(isBlocked)
+
     fun completionEvidence(summary: String, screen: String): Boolean {
         if (summary.isBlank() || unproved(summary, screen) != null) return false
         val ignored = setOf("done", "opened", "open", "successfully", "finished", "completed", "changed",
