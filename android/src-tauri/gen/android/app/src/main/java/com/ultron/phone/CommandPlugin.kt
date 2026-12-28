@@ -318,14 +318,24 @@ class CommandPlugin(private val activity: Activity) : Plugin(activity) {
             "youtube" -> "com.google.android.youtube"
             else -> return null
         }
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(target)).setPackage(packageName)
+        // Ask the music app to play the query directly first. Apps that don't support
+        // Android's media-search action get a service-specific search page instead.
+        val media = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
+            .putExtra(SearchManager.QUERY, what)
+            .setPackage(packageName)
+        val search = Intent(Intent.ACTION_VIEW, Uri.parse(target)).setPackage(packageName)
         return try {
-            go(intent)
-            "Opened $app search for $what. Choose a result to start playing."
+            try {
+                go(media)
+                "Sent $app a play request for $what. If it only shows results, choose a result to start playing."
+            } catch (_: ActivityNotFoundException) {
+                go(search)
+                "Opened $app search for $what. Choose a result to start playing."
+            }
         } catch (_: ActivityNotFoundException) {
             // Do not silently fall back to a browser: that is how a music request can
             // end up in Chrome instead of the music app the user chose.
-            "$app isn't installed. Install it or choose another music source."
+            "$app isn't installed or can't open music searches. Install it or choose another music source."
         }
     }
 
