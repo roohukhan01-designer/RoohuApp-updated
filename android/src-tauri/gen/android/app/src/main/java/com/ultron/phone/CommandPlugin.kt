@@ -327,7 +327,20 @@ class CommandPlugin(private val activity: Activity) : Plugin(activity) {
         return try {
             try {
                 go(media)
-                "Sent $app a play request for $what. If it only shows results, choose a result to start playing."
+                // Some apps accept the generic media-search intent but only open their
+                // home screen. If no audio starts, move to that app's own search instead
+                // of leaving the user at a dead end or silently opening Chrome.
+                Handler(Looper.getMainLooper()).postDelayed({
+                    if (!audio.isMusicActive) {
+                        try {
+                            go(search)
+                            android.widget.Toast.makeText(activity, "$app did not start playback. Choose a result to play.", android.widget.Toast.LENGTH_LONG).show()
+                        } catch (_: ActivityNotFoundException) {
+                            android.widget.Toast.makeText(activity, "$app could not open its music search.", android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }, 2500)
+                "Sent $app a play request. I’ll check whether playback starts; if not, I’ll show its search results."
             } catch (_: ActivityNotFoundException) {
                 go(search)
                 "Opened $app search for $what. Choose a result to start playing."
