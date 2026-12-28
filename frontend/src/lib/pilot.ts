@@ -10,7 +10,7 @@ export const allowPilot = () => invoke('plugin:ultronpilot|allow').catch(() => u
 
 /** Clear imperative phone actions can use Pilot automatically when its accessibility service is already enabled. */
 export function isPhoneActionRequest(text: string): boolean {
-  const clean = text.trim().replace(/^(?:(?:hey|ok|okay)\s+)?(?:roohu[,:!]?\s+)?/i, '');
+  const clean = text.trim().replace(/^(?:(?:hey|ok|okay)\s+)?(?:roohu[,:!]?\s+)?/i, '').replace(/^(?:please\s+)?(?:can|could|would) you(?: please)?\s+/i, '');
   if (/^(?:how|what|why|when|where|who|can you explain|could you explain|tell me how)\b/i.test(clean)) return false;
   return /^(?:please\s+)?(?:open|launch|start|go to|tap|click|press|type|search for|look up|find|scroll|swipe|turn on|turn off|enable|disable|send|share|post|like|comment|install|download|change|set|connect|disconnect|play|pause|resume|watch|read|select|choose)\b/i.test(clean);
 }
