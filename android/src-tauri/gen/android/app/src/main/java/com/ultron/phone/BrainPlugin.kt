@@ -246,6 +246,10 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
         val required = if (args.model == "gemma3-1b") GEMMA3_SIZE else GEMMA4_SIZE
         val url = if (args.model == "gemma3-1b") GEMMA3_URL else GEMMA4_URL
         if (dir.usableSpace < required + 300_000_000) return invoke.reject("Not enough free storage. Clear space and try again.")
+        synchronized(lock) {
+            engine?.close()
+            engine = null
+        }
         if (!prefs.edit().putString(MODEL, args.model).commit()) return invoke.reject("Could not save the selected model.")
         val r = DownloadManager.Request(Uri.parse(url))
             .setTitle("Gemma for Roohu")
