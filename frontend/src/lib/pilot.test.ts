@@ -57,4 +57,5 @@ it('recognizes direct phone actions but not how-to questions', () => {
   expect(isPhoneActionRequest('download this file')).toBe(true);
   expect(isPhoneActionRequest('How do I open Instagram?')).toBe(false);
   expect(isPhoneActionRequest('What is Spotify?')).toBe(false);
+  expect(isPhoneActionRequest('Start a new chat')).toBe(false);
 });
