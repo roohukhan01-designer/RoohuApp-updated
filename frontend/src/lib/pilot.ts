@@ -17,7 +17,7 @@ export const pilotRoutes = (link: PhoneLink, pc = pcKeys()) =>
 /** Does the request; resolves to what Roohu says at the end. */
 export async function fly(request: string, link: PhoneLink, signal: AbortSignal): Promise<string> {
   const ways = pilotRoutes(link);
-  if (!ways.length) return 'Pilot needs an AI key. Add a free one in Settings.';
+  if (!ways.length) return 'Pilot needs a vision-capable AI key. Add a supported model in Settings, AI and keys.';
   const halt = () => void invoke('plugin:ultronpilot|halt').catch(() => undefined);
   signal.addEventListener('abort', halt);
   try {
