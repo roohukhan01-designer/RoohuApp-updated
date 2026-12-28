@@ -31,8 +31,9 @@ export function useGemma(): GemmaState | null {
 function gemmaDownloadReason(code?: number): string {
   switch (code) {
     case 1: return 'Android is retrying the connection.';
-    case 2: return 'Android is waiting for a network connection.';
-    case 3: return 'Android queued this large file for Wi-Fi.';
+    case 2: return 'Android is waiting for a network connection. Check that Wi-Fi or mobile data is connected.';
+    case 3: return 'Android queued this large file for Wi-Fi. Roohu now allows this user-requested download on metered connections too; cancel and restart if it remains queued.';
+    case 1000: return 'Android reported an unknown download error. Cancel and try again.';
     case 1001: return 'Android could not write the model file. Check storage permission and free space.';
     case 1002: return 'The model server rejected the download request.';
     case 1004: return 'The connection was interrupted while receiving model data.';
