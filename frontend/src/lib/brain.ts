@@ -127,7 +127,7 @@ export function routes(link: PhoneLink, pc: AiKeys, messages: Msg[], image: stri
       delete body.max_tokens;
       body.max_completion_tokens = 2000;
     }
-    cloud.push({ name, key: o.key, url: `${o.base.replace(/\/+$/, '')}/chat/completions`, body });
+    cloud.push({ name, key: o.key, url: `${o.base.replace(/\/+$/, '')}/chat/completions`, body, vision });
   };
   if (!pilot && link.paid === 'other') {
     if (link.cloudKey) add('Your AI', { base: link.cloudBase, key: link.cloudKey, model: link.cloudModel });
@@ -136,8 +136,8 @@ export function routes(link: PhoneLink, pc: AiKeys, messages: Msg[], image: stri
   const free = FREE.filter((p) => !link.off.includes(p));
   for (const p of link.paid && link.paid !== 'other' ? [link.paid, ...free] : free) {
     const key = link[p] || pc[p];
-    const models = (pilot && CLOUDS[p].drives) || (image ? CLOUDS[p].sees : CLOUDS[p].text);
-    if (key) for (const model of models) add(CLOUDS[p].name, { base: CLOUDS[p].base, key, model }, CLOUDS[p].more);
+    const models = pilot ? (CLOUDS[p].drives ?? []) : image ? CLOUDS[p].sees : CLOUDS[p].text;
+    if (key) for (const model of models) add(CLOUDS[p].name, { base: CLOUDS[p].base, key, model }, CLOUDS[p].more, pilot || CLOUDS[p].sees.includes(model));
   }
   if (!gemma) return cloud;
   return link.gemmaFirst ? [{ name: 'Gemma' }, ...cloud] : [...cloud, { name: 'Gemma' }];
