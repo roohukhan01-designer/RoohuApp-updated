@@ -25,6 +25,8 @@ it.each([
   ['remind me tomorrow at 9 to pay the rent', { action: 'remindat', hour: 9, minute: 0, text: 'pay the rent' }],
   ['remind me to pay the rent tomorrow at 6 pm', { action: 'toofar' }],
   ['pause the music', { action: 'pause' }],
+  ['open any song', { action: 'musicchoice' }],
+  ['find some music', { action: 'musicchoice' }],
   ['play any song', { action: 'musicchoice' }],
   ['play music', { action: 'musicchoice' }],
   ['play some songs', { action: 'musicchoice' }],
