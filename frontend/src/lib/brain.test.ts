@@ -48,6 +48,23 @@ describe('which brain answers', () => {
     expect(names(routes(link, {}, ask, null, true))).toEqual(['Gemma']);
     expect(routes(link, {}, ask, null, false)).toEqual([]);
   });
+  it('chooses visual models for Pilot screen reading', () => {
+    const got = routes(
+      { ...link, nvidia: NV, openrouter: OR, google: GO, off: [] },
+      {},
+      [],
+      'data:image/jpeg;base64,',
+      false,
+      { temperature: 0 },
+      true,
+    );
+    const models = got.filter((r) => 'body' in r).map((r) => (r as Exclude<Route, { name: 'Gemma' }>).body.model);
+    expect(models).toContain('nvidia/nemotron-3.5-super-vl-120b-a12b');
+    expect(models).toContain('nvidia/nemotron-3.5-super-vl:free');
+    expect(models).not.toContain('z-ai/glm-5.3:free');
+    expect(models).toContain('gemini-3.8-flash');
+  });
+
   it('picks a model that can see when there is a picture', () => {
     const model = (img: string | null) => routes(link, { openrouter: OR }, ask, img, false).map((x) => 'body' in x && x.body.model)[0];
     expect(model('data:image/jpeg;base64,x')).not.toBe(model(null));
