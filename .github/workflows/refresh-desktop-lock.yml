@@ -31,8 +31,8 @@ jobs:
           if bad:
               print("Vulnerable zbus versions remain:", bad, file=sys.stderr)
               sys.exit(1)
-          if not zbus or any(tuple(map(int, v.split(".")[:3])) < (6, 9, 0) for v in zbus):
-              print("No vulnerable-free zbus dependency graph was resolved.", file=sys.stderr)
+          if not zbus:
+              print("No zbus dependency was found; refusing to treat this as a verified graph.", file=sys.stderr)
               sys.exit(1)
           PY
       - name: Commit the reproducible lockfile
