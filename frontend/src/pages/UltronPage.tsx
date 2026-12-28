@@ -1024,10 +1024,13 @@ export function UltronPage() {
       const did =
         (newLook && LOOK_SAID[newLook]) ||
         routine ||
-        (onPhone() && !isSynced() && memoryCommand(text)) ||
+        (onPhone() && memoryCommand(text)) ||
         (command && (await runCommand(command)));
       if (runId !== runIdRef.current) return;
       if (did) {
+        // Keep direct phone actions in the same durable history as AI replies.
+        historyRef.current.push({ role: 'user', content: text }, { role: 'assistant', content: did });
+        void logTurn(text, did);
         say({ role: 'ultron', text: did });
         go('speaking');
         await playBrowser(did, runId);
@@ -1067,7 +1070,7 @@ export function UltronPage() {
         { role: 'assistant', content: `I am Roohu, ${s.callMe || 'sir'}, an Artificial Intelligence created by your creator.` },
       ];
       // Away from the PC the phone looks things up itself; linked, the PC's brain does.
-      const known = onPhone() && !isSynced() ? (visionRef.current ? '' : HANDS_NOTE) + memoryNote() + (await facts(text, abort.signal)) : '';
+      const known = onPhone() ? (isSynced() || visionRef.current ? '' : HANDS_NOTE) + memoryNote() + (!isSynced() ? await facts(text, abort.signal) : '') : '';
       if (runId !== runIdRef.current) return;
       const language = replyIn(text, s.lang);
       const messages = [{ role: 'system', content: systemPrompt(s) + known + language }, ...persona, ...historyRef.current.slice(-HISTORY_LIMIT)];
