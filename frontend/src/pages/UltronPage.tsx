@@ -1024,7 +1024,7 @@ export function UltronPage() {
       const did =
         (newLook && LOOK_SAID[newLook]) ||
         routine ||
-        (onPhone() && memoryCommand(text)) ||
+        memoryCommand(text) ||
         (command && (await runCommand(command)));
       if (runId !== runIdRef.current) return;
       if (did) {
@@ -1070,7 +1070,9 @@ export function UltronPage() {
         { role: 'assistant', content: `I am Roohu, ${s.callMe || 'sir'}, an Artificial Intelligence created by your creator.` },
       ];
       // Away from the PC the phone looks things up itself; linked, the PC's brain does.
-      const known = onPhone() ? (isSynced() || visionRef.current ? '' : HANDS_NOTE) + memoryNote() + (!isSynced() ? await facts(text, abort.signal) : '') : '';
+      const known =
+        (onPhone() ? (isSynced() || visionRef.current ? '' : HANDS_NOTE) + (!isSynced() ? await facts(text, abort.signal) : '') : '') +
+        memoryNote();
       if (runId !== runIdRef.current) return;
       const language = replyIn(text, s.lang);
       const messages = [{ role: 'system', content: systemPrompt(s) + known + language }, ...persona, ...historyRef.current.slice(-HISTORY_LIMIT)];
