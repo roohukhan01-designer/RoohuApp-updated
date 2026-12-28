@@ -7,6 +7,9 @@ on:
     paths:
       - 'android/**'
       - 'frontend/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - 'rust/**'
       - '.github/workflows/android-apk.yml'
   pull_request:
     branches: [main]
