@@ -40,6 +40,26 @@ object PilotRules {
         return apps.filter { said.startsWith(it, ignoreCase = true) && NEXT.containsMatchIn(said.substring(it.length)) }.maxByOrNull { it.length }
     }
 
+    /**
+     * Stop the model from opening an unrelated app. An app must be named by the user,
+     * or clearly match the task domain. Ambiguous app choices should be asked, not guessed.
+     */
+    fun openAllowed(request: String, app: String): Boolean {
+        val asked = request.lowercase()
+        val target = app.trim().lowercase()
+        if (target.isBlank()) return false
+        if (Regex("""\\b${Regex.escape(target)}\\b""", RegexOption.IGNORE_CASE).containsMatchIn(asked)) return true
+        val music = Regex("""\\b(play|music|song|songs|track|tracks|audio)\\b""").containsMatchIn(asked)
+        if (music && target in setOf("spotify", "youtube", "youtube music", "music")) return true
+        val maps = Regex("""\\b(map|maps|navigate|navigation|directions|route)\\b""").containsMatchIn(asked)
+        if (maps && target in setOf("maps", "google maps", "waze")) return true
+        val search = Regex("""\\b(search|google|web|internet|look up|browse)\\b""").containsMatchIn(asked)
+        if (search && target in setOf("chrome", "browser", "google")) return true
+        val camera = Regex("""\\b(camera|photo|picture|selfie|take a photo)\\b""").containsMatchIn(asked)
+        if (camera && target in setOf("camera")) return true
+        return false
+    }
+
     /** Why no AI answered, from the last code one of them sent. */
     fun silent(code: Int): String = when (code) {
         429, 402 -> "My AI's limit is used up for now. Try again later, or add another free key in Settings, AI and keys."
