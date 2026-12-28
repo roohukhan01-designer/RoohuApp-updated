@@ -321,12 +321,9 @@ class CommandPlugin(private val activity: Activity) : Plugin(activity) {
             go(intent)
             "Opened $app search for $what. Choose a result to start playing."
         } catch (_: ActivityNotFoundException) {
-            try {
-                go(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
-                "Opened the online search for $what. Choose a result to start playing."
-            } catch (_: ActivityNotFoundException) {
-                null
-            }
+            // Do not silently fall back to a browser: that is how a music request can
+            // end up in Chrome instead of the music app the user chose.
+            "$app isn't installed. Install it or choose another music source."
         }
     }
 
