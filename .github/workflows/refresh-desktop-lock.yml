@@ -16,8 +16,8 @@ jobs:
         with:
           persist-credentials: true
       - uses: dtolnay/rust-toolchain@1.97.0
-      - name: Resolve the patched D-Bus dependency graph
-        run: cargo update --manifest-path frontend/src-tauri/Cargo.toml -p zbus@6.3.0 --precise 6.9.0
+      - name: Regenerate the lockfile from the current desktop manifest
+        run: cargo generate-lockfile --manifest-path frontend/src-tauri/Cargo.toml
       - name: Reject any remaining vulnerable legacy zbus versions
         run: |
           python - <<'PY'
