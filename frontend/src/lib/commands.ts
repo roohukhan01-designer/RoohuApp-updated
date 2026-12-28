@@ -63,6 +63,7 @@ type Rule = [string, (m: RegExpMatchArray, now: Date) => Command | null];
 const RULES: Rule[] = [
   [`(?:pause|stop|halt)(?: playing)? ${PIECE}|pause|stop playing`, () => ({ action: 'pause' })],
   [`(?:resume|continue|unpause)(?: playing)? ${PIECE}`, () => ({ action: 'play' })],
+  ['(?:open|find|start) (?:any |some |a |the )?(?:music|songs?|tracks?)', () => ({ action: 'musicchoice' })],
   ['play (?:any |some |a |the )?(?:music|songs?|tracks?)', () => ({ action: 'musicchoice' })],
   ['(?:(?:play|skip to|go to) )?(?:the )?next (?:song|track|video)|skip (?:this |the )?(?:song|track|video)', () => ({ action: 'next' })],
   ['(?:(?:play|go (?:back )?to) )?(?:the )?(?:previous|last) (?:song|track|video)', () => ({ action: 'previous' })],
