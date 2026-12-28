@@ -34,6 +34,10 @@ jobs:
           if not zbus:
               print("No zbus dependency was found; refusing to treat this as a verified graph.", file=sys.stderr)
               sys.exit(1)
+          legacy = sorted({p["name"] for p in packages if p["name"] in {"zvariant", "zvariant_derive", "zbus_names"}})
+          if legacy:
+              print("Unmaintained standalone zbus companion crates remain:", legacy, file=sys.stderr)
+              sys.exit(1)
           PY
       - name: Commit the reproducible lockfile
         run: |
