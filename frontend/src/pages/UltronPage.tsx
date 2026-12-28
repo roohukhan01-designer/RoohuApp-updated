@@ -1044,6 +1044,8 @@ export function UltronPage() {
       if (onPhone() && !flyingRef.current && isPhoneActionRequest(text) && (await pilotState()) === 'ready') {
         const said = await fly(text, loadLink(), abort.signal);
         if (runId !== runIdRef.current) return;
+        historyRef.current.push({ role: 'user', content: text }, { role: 'assistant', content: said });
+        void logTurn(text, said);
         say({ role: 'ultron', text: said });
         go('speaking');
         await playBrowser(said, runId);
@@ -1054,6 +1056,8 @@ export function UltronPage() {
       if (onPhone() && flyingRef.current) {
         const said = await fly(text, loadLink(), abort.signal);
         if (runId !== runIdRef.current) return;
+        historyRef.current.push({ role: 'user', content: text }, { role: 'assistant', content: said });
+        void logTurn(text, said);
         say({ role: 'ultron', text: said });
         go('speaking');
         await playBrowser(said, runId);
