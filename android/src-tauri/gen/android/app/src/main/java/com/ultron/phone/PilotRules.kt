@@ -79,6 +79,24 @@ object PilotRules {
         return said.takeIf { it !in shown }
     }
 
+    /**
+     * A completion sentence is not proof by itself. Require at least one
+     * meaningful word from the claimed result to be visible on the current
+     * screen, and reject numeric answers that are not displayed there.
+     */
+    fun completionEvidence(summary: String, screen: String): Boolean {
+        if (summary.isBlank() || unproved(summary, screen) != null) return false
+        val ignored = setOf("done", "opened", "open", "successfully", "finished", "completed", "changed",
+            "turned", "enabled", "disabled", "selected", "saved", "liked", "sent", "posted", "shared",
+            "found", "searched", "showing", "your", "the", "that", "this", "with", "from", "into",
+            "screen", "request", "success", "result", "now", "already", "please")
+        val evidence = summary.lowercase().replace(Regex("[^\\p{L}\\p{N} ]"), " ")
+            .split(Regex("\\s+")).filter { it.length >= 4 && it !in ignored }
+        if (evidence.isEmpty()) return false
+        val visible = screen.lowercase().replace(Regex("[^\\p{L}\\p{N} ]"), " ")
+        return evidence.any { it in visible }
+    }
+
     val PROMPT = """You are Roohu in Pilot mode: you operate the user's Android phone for them.
 Each turn you get the user's request, what you did, and the screen: numbered controls, texts, and sometimes a screenshot.
 Use the screenshot to understand visual layout and image-only content, but only act on controls listed by Android.
