@@ -32,3 +32,19 @@ it('says what is missing', async () => {
   native.fail = true;
   expect(await fly('x', link, new AbortController().signal)).toContain('switched off');
 });
+
+it('does not send screenshots to an unknown custom model', () => {
+  const customOnly = { ...link, nvidia: '', openrouter: '', google: '', paid: 'other' as const, cloudKey: 'custom-key' };
+  expect(pilotRoutes(customOnly, {})).toEqual([]);
+});
+
+it('keeps only models explicitly listed as Pilot vision routes', () => {
+  const mixed = { ...link, nvidia: NV, google: 'AIza-test-key', openrouter: 'sk-or-test-key', paid: 'other' as const, cloudKey: 'custom-key' };
+  const models = pilotRoutes(mixed, {}).map((route) => JSON.parse(route.body).model);
+  expect(models).toEqual(expect.arrayContaining([
+    'nvidia/nemotron-3.5-super-vl-120b-a12b',
+    'nvidia/nemotron-3.5-super-vl:free',
+    'gemini-3.8-flash',
+  ]));
+  expect(models).not.toContain('custom-model');
+});
