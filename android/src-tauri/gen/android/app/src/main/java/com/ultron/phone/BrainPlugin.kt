@@ -285,7 +285,11 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
             else -> downloads.query(DownloadManager.Query().setFilterById(prefs.getLong(ID, -1))).use { q ->
                 fun num(column: String) = q.getLong(q.getColumnIndexOrThrow(column))
                 if (!q.moveToFirst()) return@use if (prefs.getBoolean(FAILED, false)) "failed" else "none"
-                out.put("done", num(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR).toDouble() / modelSize)
+                val downloaded = num(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+                val total = num(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+                out.put("done", if (total > 0) downloaded.toDouble() / total else downloaded.toDouble() / modelSize)
+                out.put("downloadedBytes", downloaded)
+                out.put("totalBytes", if (total > 0) total else modelSize)
                 val status = num(DownloadManager.COLUMN_STATUS).toInt()
                 val reason = num(DownloadManager.COLUMN_REASON).toInt()
                 out.put("downloadReason", reason)
@@ -460,7 +464,7 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
         const val GEMMA4_URL = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/c6a1202a829ddd234650c1adaebfa7215c935c8b/gemma-4-E2B-it.litertlm"
         const val GEMMA4_SIZE = 2_481_831_936L
         const val GEMMA4_SHA256 = "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415"
-        const val GEMMA3_URL = "https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/d448835d84411a08f577e25f3afebe528402d73b/Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm"
+        const val GEMMA3_URL = "https://huggingface.co/zendevvv/odoko-gemma3-1b/resolve/e99e6e5/Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm"
         const val GEMMA3_SIZE = 584_417_280L
         const val GEMMA3_SHA256 = "1325ae366d31950f137c9c357b9fa89448b176d76998180c08ceaca78bba98be"
         const val MODEL = "model"
