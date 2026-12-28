@@ -237,7 +237,7 @@ export function GemmaStep({ link, gemma, onSave, onDone }: { link: PhoneLink; ge
         <>
           <progress max={100} value={s === 'checking' ? 100 : pct} aria-label="Gemma download" />
           <p role="status">
-            {s === 'checking' ? 'Checking the download…' : s === 'waiting' ? `Waiting for a network (${pct}%). ${diagnostic}` : `${pct}%. Android download status ${gemma?.downloadStatus ?? 'unknown'}. You can leave Roohu, it goes on.`}
+            {s === 'checking' ? 'Checking the download…' : s === 'waiting' ? `Waiting for a network (${pct}%). ${diagnostic}` : `${pct}%. ${gemma?.downloadedBytes != null ? `${(gemma.downloadedBytes / 1_000_000).toFixed(1)} / ${((gemma.totalBytes ?? 0) / 1_000_000).toFixed(1)} MB. ` : ''}Android download status ${gemma?.downloadStatus ?? 'unknown'}${gemma?.downloadReason ? `, reason ${gemma.downloadReason}` : ''}. You can leave Roohu, it goes on.`}
           </p>
         </>
       )}
