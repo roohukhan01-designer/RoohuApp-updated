@@ -134,10 +134,10 @@ class PilotService : AccessibilityService() {
                 // Claimed right after acting: look at the result first.
                 if (step.cmd == "done") {
                     if (acted) break
-                    val missing = PilotRules.unproved(step.text, screen.text) ?: return step.text
-                    if (doubted) return "${step.text.trimEnd('.')}. But I can't see $missing on the screen, so please check."
+                    if (PilotRules.completionEvidence(step.text, screen.text)) return step.text
+                    if (doubted) return "I couldn't verify that the task is finished from the screen. Please check the app."
                     doubted = true
-                    did.add("done -> NOT accepted: the screen doesn't show $missing. Read what it shows, and do it again if it's wrong")
+                    did.add("done -> NOT accepted: the current screen does not visibly prove the claimed result. Inspect the screen and continue, or explain what is blocked.")
                     acted = true
                     break
                 }
