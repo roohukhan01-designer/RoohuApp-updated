@@ -5,9 +5,27 @@ use tauri::tray::TrayIconBuilder;
 use tauri::Manager;
 use tauri_plugin_autostart::MacosLauncher;
 use tokio::sync::Mutex;
+use keyring_core as keyring;
 
 const OLLAMA_PORT: u16 = 11434;
+
 const ULTRON_PORT: u16 = 8000;
+
+/// Select an OS-native credential store before any API keys are read.
+fn initialize_credential_store() -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    let store = dbus_secret_service_keyring_store::Store::new()
+        .map_err(|error| format!("Linux Secret Service unavailable: {error}"))?;
+    #[cfg(target_os = "windows")]
+    let store = windows_native_keyring_store::Store::new()
+        .map_err(|error| format!("Windows Credential Manager unavailable: {error}"))?;
+    #[cfg(target_os = "macos")]
+    let store = apple_native_keyring_store::keychain::Store::new()
+        .map_err(|error| format!("macOS Keychain unavailable: {error}"))?;
+    keyring::set_default_store(store);
+    Ok(())
+}
+
 #[cfg(not(all(target_os = "windows", target_arch = "aarch64")))]
 const DESKTOP_UV_SYNC_COMMAND: &str =
     "uv sync --extra desktop --extra inference-cloud --extra inference-google --group desktop-native";
@@ -3325,6 +3343,9 @@ async fn hide_overlay() -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    if let Err(error) = initialize_credential_store() {
+        eprintln!("Roohu secure credential store unavailable: {error}");
+    }
     let backend: SharedBackend = Arc::new(Mutex::new(BackendManager::default()));
     let configured_at_launch = match read_configured_inference_config() {
         Some(cfg) if cfg.confirmed => {
