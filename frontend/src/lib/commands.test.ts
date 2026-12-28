@@ -28,6 +28,8 @@ it.each([
   ['open any song', { action: 'musicchoice' }],
   ['find some music', { action: 'musicchoice' }],
   ['play any song', { action: 'musicchoice' }],
+  ['play the song', { action: 'resume' }],
+  ['play my track', { action: 'resume' }],
   ['play music', { action: 'musicchoice' }],
   ['play some songs', { action: 'musicchoice' }],
   ['play me a song', { action: 'musicchoice' }],
