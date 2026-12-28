@@ -230,14 +230,14 @@ export function GemmaStep({ link, gemma, onSave, onDone }: { link: PhoneLink; ge
           {s === 'failed' && !note && <p role="status">The download didn’t finish. {diagnostic || 'Check Wi-Fi and free storage, then try again.'}</p>}
           <button className={choice === 'gemma4' ? 'jv-reset jv-go' : 'jv-reset'} onClick={() => setChoice('gemma4')}>Gemma 4 E2B · 2.5 GB · text + pictures</button>
           <button className={choice === 'gemma3-1b' ? 'jv-reset jv-go' : 'jv-reset'} onClick={() => setChoice('gemma3-1b')}>Gemma 3 1B · 584 MB · text only</button>
-          <button className="jv-reset jv-go" onClick={() => get(choice)}>Download selected model (Wi-Fi)</button>
+          <button className="jv-reset jv-go" onClick={() => get(choice)}>Download selected model</button>
         </>
       )}
       {(s === 'loading' || s === 'waiting' || s === 'checking') && (
         <>
           <progress max={100} value={s === 'checking' ? 100 : pct} aria-label="Gemma download" />
           <p role="status">
-            {s === 'checking' ? 'Checking the download…' : s === 'waiting' ? `Waiting for Wi-Fi (${pct}%). ${diagnostic}` : `${pct}%. Android download status ${gemma?.downloadStatus ?? 'unknown'}. You can leave Roohu, it goes on.`}
+            {s === 'checking' ? 'Checking the download…' : s === 'waiting' ? `Waiting for a network (${pct}%). ${diagnostic}` : `${pct}%. Android download status ${gemma?.downloadStatus ?? 'unknown'}. You can leave Roohu, it goes on.`}
           </p>
         </>
       )}
