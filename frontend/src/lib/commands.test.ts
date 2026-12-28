@@ -39,6 +39,7 @@ it.each([
   ['call +91 98765 43210', { action: 'call', text: '+919876543210' }],
   ['play Lonely by Akon', { action: 'playthis', text: 'Lonely by Akon' }],
   ['play a song called Kesariya on YouTube', { action: 'playthis', text: 'Kesariya', app: 'youtube' }],
+  ['play any song on YouTube Music', { action: 'playthis', text: 'any song', app: 'youtube_music' }],
   ['call Mom', { action: 'callname', text: 'Mom' }],
   ['open file resume', { action: 'file', text: 'resume' }],
   ['open map and search for Lahore Fort', { action: 'map', text: 'Lahore Fort' }],
