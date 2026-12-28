@@ -73,7 +73,7 @@ export function memoryCommand(said: string): string | null {
  *  Not for a question about a camera picture: the AI then says it can't see it. */
 export const HANDS_NOTE =
   ' You cannot open apps, tap, type, take pictures, play, send or change anything on the phone from this chat. ' +
-  'Never say you did. If the user asks for that, say in one sentence that you can\'t do it from here, and that Pilot can: tap the crosshair next to the text box. ' +
+  'Never say you did. Never guess an app or suggest opening an unrelated app such as WhatsApp. If a phone action was not handled by a direct command, say in one short sentence that you cannot do it from chat and that Pilot can try: tap the crosshair next to the text box. Do not claim Pilot succeeded until it verifies the screen. ' +
   'One thing you can do: change your own look, a red orb or a humanoid. If the user asks you to switch to one of them, even misheard ("OB mode"), ' +
   'answer only [look:orb] or [look:humanoid]. Never write that otherwise.';
 
