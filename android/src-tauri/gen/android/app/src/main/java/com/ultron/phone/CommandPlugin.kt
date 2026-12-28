@@ -271,7 +271,7 @@ class CommandPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     /** Ask once whether a generic music request means a file on this phone or online music. */
-    private fun chooseMusic(): String {
+    private fun chooseMusic(query: String = "popular songs"): String {
         Handler(Looper.getMainLooper()).post {
             AlertDialog.Builder(activity)
                 .setTitle("Where should I find your song?")
@@ -285,7 +285,7 @@ class CommandPlugin(private val activity: Activity) : Plugin(activity) {
                         }
                     } else {
                         val app = when (choice) { 1 -> "spotify"; 2 -> "youtube_music"; else -> "youtube" }
-                        val opened = play("popular songs", app)
+                        val opened = play(query, app)
                         if (opened == null) android.widget.Toast.makeText(activity, "Couldn't open that music app.", android.widget.Toast.LENGTH_SHORT).show()
                     }
                 }
@@ -298,6 +298,7 @@ class CommandPlugin(private val activity: Activity) : Plugin(activity) {
     /** Open a search in the service the user chose. Search results are not falsely reported as playing. */
     private fun play(what: String, app: String): String? {
         if (what.isBlank()) return null
+        if (app.isBlank()) return chooseMusic(what)
         val encoded = Uri.encode(what)
         val target = when (app.lowercase()) {
             "spotify" -> "spotify:search:$encoded"
