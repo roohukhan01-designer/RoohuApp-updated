@@ -246,7 +246,6 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
             return invoke.reject("Could not save the download state. Check phone storage and try again.")
         }
         invoke.resolve()
-        invoke.resolve()
     }
 
     /** The setup screen asks this once a second while it shows. */
