@@ -52,6 +52,8 @@ it('keeps only models explicitly listed as Pilot vision routes', () => {
 it('recognizes direct phone actions but not how-to questions', () => {
   expect(isPhoneActionRequest('Roohu, open Instagram and like the latest post')).toBe(true);
   expect(isPhoneActionRequest('please turn on Wi-Fi')).toBe(true);
+  expect(isPhoneActionRequest('Can you open Spotify?')).toBe(true);
+  expect(isPhoneActionRequest('Tell me how to open Spotify')).toBe(false);
   expect(isPhoneActionRequest('download this file')).toBe(true);
   expect(isPhoneActionRequest('How do I open Instagram?')).toBe(false);
   expect(isPhoneActionRequest('What is Spotify?')).toBe(false);
