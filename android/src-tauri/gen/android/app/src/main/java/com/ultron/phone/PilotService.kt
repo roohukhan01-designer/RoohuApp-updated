@@ -405,9 +405,9 @@ class PilotService : AccessibilityService() {
                         val activePackages = windows
                             .filter { it.isActive && it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
                             .mapNotNull { it.root?.packageName?.toString() }
-                        if (activePackages.isEmpty() || activePackages.any { pkg ->
+                        if (!PilotRules.screenshotAllowed(screen.pkg, activePackages) { pkg ->
                                 PilotRules.blocked(pkg, runCatching { appName(pkg) }.getOrDefault(pkg))
-                            } || screen.pkg !in activePackages) {
+                            }) {
                             Log.w("RoohuPilot", "Screen changed or became private; skipping screenshot")
                             return
                         }
