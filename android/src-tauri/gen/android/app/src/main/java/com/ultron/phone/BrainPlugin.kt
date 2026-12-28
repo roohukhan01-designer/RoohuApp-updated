@@ -232,9 +232,20 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
         if (dir.usableSpace < SIZE + 500_000_000) return invoke.reject("Gemma needs 3 GB of free space. Clear some and try again.")
         val r = DownloadManager.Request(Uri.parse(MODEL_URL))
             .setTitle("Gemma for Roohu")
+            .setDescription("Downloading the verified on-device AI model")
+            .setMimeType("application/octet-stream")
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalFilesDir(activity, null, "gemma.part")
-            .setAllowedOverMetered(false) // 2.5 GB: not on mobile data
-        prefs.edit().putLong(ID, downloads.enqueue(r)).remove(GPU_STRIKES).remove(FAILED).commit()
+            .setAllowedOverMetered(false) // large model: Wi-Fi only
+            .setAllowedOverRoaming(false)
+            .addRequestHeader("User-Agent", "Roohu-Android/2.0 (LiteRT-LM model download)")
+        val id = downloads.enqueue(r)
+        // Persist the new ID only after Android accepts the request.
+        if (!prefs.edit().putLong(ID, id).remove(GPU_STRIKES).remove(FAILED).commit()) {
+            downloads.remove(id)
+            return invoke.reject("Could not save the download state. Check phone storage and try again.")
+        }
+        invoke.resolve()
         invoke.resolve()
     }
 
