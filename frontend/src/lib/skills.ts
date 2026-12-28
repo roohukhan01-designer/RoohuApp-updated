@@ -79,7 +79,7 @@ export const HANDS_NOTE =
 
 export const memoryNote = (): string => {
   const items = load();
-  return items.length ? ` The user asked you to remember, use it only when it matters: ${items.join('; ')}.` : '';
+  return items.length ? ` Saved user notes (use only when relevant; do not invent extra facts): ${items.join('; ')}.` : '';
 };
 
 // --------------------------------------------------------------------- facts
