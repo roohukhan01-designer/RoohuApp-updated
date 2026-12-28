@@ -350,7 +350,6 @@ class CommandPlugin(private val activity: Activity) : Plugin(activity) {
             "youtube" -> "com.google.android.youtube"
             else -> return null
         }
-        musicPrefs.edit().putString("app", app.lowercase()).putString("query", what).apply()
         // Open the selected service's own search directly. Android's generic
         // MEDIA_PLAY_FROM_SEARCH intent is ignored by several music apps: it can
         // launch their home screen without playing anything. Never pretend that
@@ -358,6 +357,7 @@ class CommandPlugin(private val activity: Activity) : Plugin(activity) {
         val search = Intent(Intent.ACTION_VIEW, Uri.parse(target)).setPackage(packageName)
         return try {
             go(search)
+            musicPrefs.edit().putString("app", app.lowercase()).putString("query", what).apply()
             "Opened $app search for $what. Choose a result to start playing."
         } catch (_: ActivityNotFoundException) {
             // Do not silently fall back to Chrome: the user chose this music service.
