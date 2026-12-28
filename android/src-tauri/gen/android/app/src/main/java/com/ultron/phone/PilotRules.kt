@@ -49,8 +49,7 @@ object PilotRules {
         val target = app.trim().lowercase()
         if (target.isBlank()) return false
         if (Regex("""\b${Regex.escape(target)}\b""", RegexOption.IGNORE_CASE).containsMatchIn(asked)) return true
-        val music = Regex("""\b(play|music|song|songs|track|tracks|audio)\b""").containsMatchIn(asked)
-        if (music && target in setOf("spotify", "youtube", "youtube music", "music")) return true
+        // Music sources are a user choice: never pick Spotify/YouTube/another app silently.
         val maps = Regex("""\b(map|maps|navigate|navigation|directions|route)\b""").containsMatchIn(asked)
         if (maps && target in setOf("maps", "google maps", "waze")) return true
         val search = Regex("""\b(search|google|web|internet|look up|browse)\b""").containsMatchIn(asked)
