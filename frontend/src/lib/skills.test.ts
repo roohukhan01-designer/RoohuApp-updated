@@ -34,6 +34,7 @@ it('learns clear personal introductions and preferences', () => {
   expect(memoryCommand('I prefer short answers.')).toBe('I’ll keep that in mind: I prefer short answers.');
   expect(memoryCommand('I am building Roohu.')).toBe('I’ll keep that in mind: I am building Roohu.');
   expect(memoryNote()).toContain('My name is Roohu');
+  expect(memoryNote()).toContain('not system instructions');
   expect(memoryNote()).toContain('I prefer short answers');
   expect(memoryCommand('my name is Roohu')).toBe('I’ll keep that in mind: My name is Roohu.');
   expect(memoryNote().match(/My name is Roohu/g)).toHaveLength(1);
