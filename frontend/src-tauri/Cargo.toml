@@ -1,7 +1,7 @@
 [package]
-name = "openjarvis-desktop"
-version = "1.0.1"
-description = "Ultron Desktop — Native AI assistant with energy monitoring, trace debugging, and learning visualization"
+name = "roohu-desktop"
+version = "2.0.0"
+description = "Roohu Desktop — Personal AI assistant for Windows, Linux, and macOS"
 edition = "2021"
 license = "MIT"
 
