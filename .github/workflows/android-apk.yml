@@ -1,6 +1,12 @@
 name: Android APK
 on:
   workflow_dispatch:
+  push:
+    branches: [roohu/brand-identity]
+    paths:
+      - 'android/**'
+      - 'frontend/**'
+      - '.github/workflows/android-apk.yml'
   pull_request:
     branches: [main]
     paths:
