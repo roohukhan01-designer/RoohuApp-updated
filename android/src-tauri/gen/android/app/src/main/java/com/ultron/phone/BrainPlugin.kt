@@ -257,7 +257,7 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
             .setMimeType("application/octet-stream")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalFilesDir(activity, null, "gemma.part")
-            .setAllowedOverMetered(false) // large model: Wi-Fi only
+            .setAllowedOverMetered(true) // The user explicitly started this download; Android may classify Wi-Fi hotspots as metered.
             .setAllowedOverRoaming(false)
             .addRequestHeader("User-Agent", "Roohu-Android/2.0 (LiteRT-LM model download)")
         val id = downloads.enqueue(r)
