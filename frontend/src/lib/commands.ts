@@ -64,7 +64,7 @@ const RULES: Rule[] = [
   [`(?:pause|stop|halt)(?: playing)? ${PIECE}|pause|stop playing`, () => ({ action: 'pause' })],
   [`(?:resume|continue|unpause)(?: playing)? ${PIECE}`, () => ({ action: 'play' })],
   ['(?:open|find|start) (?:any |some |a |the )?(?:music|songs?|tracks?)', () => ({ action: 'musicchoice' })],
-  ['(?:play|put on) (?:me )?(?:any |some |a |the |random )?(?:music|songs?|tracks?|something)(?: (?:for me|please))?', () => ({ action: 'musicchoice' })],
+  ['(?:play|put on) (?:me )?(?:(?:any|some|a|the|random) )*(?:music|songs?|tracks?|something)(?: (?:for me|please))?', () => ({ action: 'musicchoice' })],
   ['play (?:any |some |a |the )?(?:music|songs?|tracks?)', () => ({ action: 'musicchoice' })],
   ['(?:(?:play|skip to|go to) )?(?:the )?next (?:song|track|video)|skip (?:this |the )?(?:song|track|video)', () => ({ action: 'next' })],
   ['(?:(?:play|go (?:back )?to) )?(?:the )?(?:previous|last) (?:song|track|video)', () => ({ action: 'previous' })],
@@ -95,7 +95,7 @@ const RULES: Rule[] = [
   ['play (?!(?:me |a |an |the |some |any |my )*(?:games?|quiz|chess|cards|trivia|music|songs?|videos?|something|anything|along|with|it|that|this|them|one|store)$)(?!.*\\b(?:game|quiz|chess|with me|and then)\\b)(.{2,80})', (m) => {
     const on = m[1].match(/^(.{2,}) (?:on|in|with) (youtube music|youtube|spotify)$/i);
     const raw = (on ? on[1] : m[1]).trim();
-    if (/^(?:(?:me )?(?:any|some|a|the|random) )?(?:music|songs?|tracks?|something)$/i.test(raw)) {
+    if (/^(?:me )?(?:(?:any|some|a|the|random) )*(?:music|songs?|tracks?|something)$/i.test(raw)) {
       return { action: 'musicchoice', ...(on && { app: on[2].toLowerCase().replace(/\\s+/g, '_') }) };
     }
     const what = (on ? on[1] : m[1])
