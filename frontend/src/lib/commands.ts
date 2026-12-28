@@ -99,7 +99,7 @@ const RULES: Rule[] = [
       .replace(/^(?:(?:any|a|an|one|the|this|some) )?(?:(?:song|track|video)s? (?:called|named|of|by|from) )/i, '')
       .replace(/^(?:any|a|some|one) (.+?) (?:song|track)s?$/i, '$1')
       .trim();
-    return what.split(/\s+/).length > 10 ? null : { action: 'playthis', text: what, ...(on && { app: on[2].toLowerCase().replace(/\\s+/g, '_') }) };
+    return what.split(/\s+/).length > 10 ? null : { action: 'playthis', text: what, ...(on && { app: on[2].toLowerCase().replace(/\s+/g, '_') }) };
   }],
   // Last, and only when the phone really has such an app: "open the door" goes to the AI.
   ["(?:what|which) apps (?:do i have|are (?:installed|on my phone))(?: installed)?|(?:list|show)(?: me)? my apps", () => ({ action: 'myapps' })],
