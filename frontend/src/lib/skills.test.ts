@@ -29,6 +29,17 @@ it('remembers, lists and forgets what you ask', () => {
   expect(memoryNote()).not.toContain('Asha');
 });
 
+it('learns clear personal introductions and preferences', () => {
+  expect(memoryCommand('My name is Roohu.')).toBe('I’ll keep that in mind: My name is Roohu.');
+  expect(memoryCommand('I prefer short answers.')).toBe('I’ll keep that in mind: I prefer short answers.');
+  expect(memoryCommand('I am building Roohu.')).toBe('I’ll keep that in mind: I am building Roohu.');
+  expect(memoryNote()).toContain('My name is Roohu');
+  expect(memoryNote()).toContain('I prefer short answers');
+  expect(memoryCommand('my name is Roohu')).toBe('I’ll keep that in mind: My name is Roohu.');
+  expect(memoryNote().match(/My name is Roohu/g)).toHaveLength(1);
+  expect(memoryCommand('do you like short answers?')).toBeNull();
+});
+
 it('deletes everything only when you say so in full', () => {
   memoryCommand('remember I like tea');
   memoryCommand('remember I like jazz');
