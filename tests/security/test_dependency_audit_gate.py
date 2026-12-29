@@ -282,6 +282,33 @@ def test_rust_config_denies_yanked_unsound_and_unknown_sources():
     assert config["sources"] == {"unknown-registry": "deny", "unknown-git": "deny"}
 
 
+def test_only_exact_reviewed_signed_tauri_git_sources_are_allowed(tmp_path):
+    path = tmp_path / "Cargo.lock"
+    source = gate.REVIEWED_CARGO_GIT_SOURCES[
+        ("tauri-plugin-notification", "2.8.1")
+    ]
+    path.write_text(
+        '[[package]]\\nname="tauri-plugin-notification"\\n'
+        'version="2.8.1"\\nsource="' + source + '"\\n'
+    )
+    assert gate.lock_packages(path, "frontend/src-tauri/Cargo.lock") == [
+        {"name": "tauri-plugin-notification", "version": "2.8.1"}
+    ]
+
+
+def test_unreviewed_or_moved_tauri_git_commit_fails_closed(tmp_path):
+    path = tmp_path / "Cargo.lock"
+    source = gate.REVIEWED_CARGO_GIT_SOURCES[
+        ("tauri-plugin-notification", "2.8.1")
+    ].replace("b5658b33", "00000000")
+    path.write_text(
+        '[[package]]\\nname="tauri-plugin-notification"\\n'
+        'version="2.8.1"\\nsource="' + source + '"\\n'
+    )
+    with pytest.raises(gate.AuditError, match="Unreviewed Rust package source"):
+        gate.lock_packages(path, "frontend/src-tauri/Cargo.lock")
+
+
 def test_exception_is_limited_to_its_lockfile():
     entry = exception(lockfile="frontend/src-tauri/Cargo.lock")
     assert (
