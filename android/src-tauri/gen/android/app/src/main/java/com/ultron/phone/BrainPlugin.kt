@@ -267,8 +267,13 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
         work.execute {
             try {
                 downloadModel(url, partial, required)
-                val ok = partial.length() == required && sha256(partial) == expectedSha
-                if (!ok) throw IOException("The downloaded model failed its size or SHA-256 check. The partial file was kept; retry the download.")
+                if (partial.length() != required) throw IOException("The model download is incomplete. Tap Download again to resume.")
+                checking = true
+                val actualSha = try { sha256(partial) } finally { checking = false }
+                if (actualSha != expectedSha) {
+                    partial.delete()
+                    throw IOException("The model checksum did not match. The damaged file was discarded; tap Download to start again.")
+                }
                 if (target.exists() && !target.delete()) throw IOException("Could not replace the previous model file.")
                 if (!partial.renameTo(target)) throw IOException("Download verified, but Android could not save the final model file.")
                 prefs.edit().putString(DL_STATE, "ready").putLong(DL_BYTES, required).putLong(DL_TOTAL, required).remove(DL_ERROR).commit()
