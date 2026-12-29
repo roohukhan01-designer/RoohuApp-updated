@@ -243,7 +243,12 @@ export function GemmaStep({ link, gemma, onSave, onDone }: { link: PhoneLink; ge
       )}
       {s === 'ready' && (
         <>
-          <p role="status">{gemma?.model === 'gemma3-1b' ? 'Gemma 3 1B is ready. It understands text, not pictures.' : 'Gemma 4 E2B is ready. It understands text and pictures.'}</p>
+          <p role="status">{gemma?.model === 'gemma3-1b' ? 'Gemma 3 1B is downloaded. It understands text, not pictures.' : 'Gemma 4 E2B is downloaded. It can accept pictures, but screen-control vision is a separate feature.'}</p>
+          {gemma?.engineStatus === 'loaded_gpu' && <p role="status">Offline engine loaded on the graphics chip.</p>}
+          {gemma?.engineStatus === 'loaded_cpu' && <p role="status">Offline engine loaded on the processor.</p>}
+          {gemma?.engineStatus === 'loading' && <p role="status">Loading the offline engine…</p>}
+          {gemma?.engineStatus === 'failed' && <p className="pu-warn" role="alert">The model file is downloaded, but the AI engine could not load it: {gemma.engineError || 'Unknown engine error'}</p>}
+          {(!gemma?.engineStatus || gemma.engineStatus === 'not_loaded') && <p>Engine not tested yet. Roohu will check it when you send your first offline message.</p>}
           <button className="jv-reset" onClick={() => get(gemma?.model === 'gemma3-1b' ? 'gemma4' : 'gemma3-1b')}>Download {gemma?.model === 'gemma3-1b' ? 'Gemma 4 E2B (2.5 GB)' : 'Gemma 3 1B (584 MB)'} instead</button>
           <label className="pu-check">
             <input type="checkbox" checked={link.gemmaFirst} onChange={(e) => onSave({ ...link, gemmaFirst: e.target.checked })} />
