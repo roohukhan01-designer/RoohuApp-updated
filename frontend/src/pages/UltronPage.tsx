@@ -1666,7 +1666,8 @@ export function UltronPage() {
   useEffect(() => {
     const canvas = canvasRef.current!;
     // The v3 neural orb needs WebGL2; without it (or if chosen in Settings) the classic web is drawn.
-    const orb = settingsRef.current.orb === 'neural' ? NeuralOrb.create(canvas) : null;
+    // Phones use a deliberately lighter neural renderer; desktop keeps full detail.
+    const orb = settingsRef.current.orb === 'neural' ? NeuralOrb.create(canvas, onPhone() ? 32000 : 96000) : null;
     const g = orb ? null : canvas.getContext('2d');
     const buf = new Float32Array(1024);
     const mesh = orb ? null : makeMesh();
@@ -1675,6 +1676,7 @@ export function UltronPage() {
     let orbState: OrbState = 'idle';
     let orbSince = 0;
     let lastT = 0;
+    let lastFrameAt = 0;
     let lastPhase = '';
     let raf = 0;
 
@@ -1727,8 +1729,11 @@ export function UltronPage() {
         cancelAnimationFrame(raf);
         return setOrbRun((n) => n + 1);
       }
-      if (coveredRef.current || (onPhone() && t - lastT < 30)) return; // phones: 30 frames a second is plenty
-      const dpr = Math.min(window.devicePixelRatio || 1, onPhone() ? 1.6 : 2);
+      if (coveredRef.current) return;
+      // Keep the Android UI responsive: cap graphics to ~24 fps and render at native CSS pixels.
+      if (onPhone() && t - lastFrameAt < 42) return;
+      lastFrameAt = t;
+      const dpr = Math.min(window.devicePixelRatio || 1, onPhone() ? 1 : 2);
       const size = canvas.clientWidth;
       if (canvas.width !== Math.round(size * dpr)) {
         canvas.width = canvas.height = Math.round(size * dpr);
