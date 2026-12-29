@@ -219,7 +219,7 @@ export function GemmaStep({ link, gemma, onSave, onDone }: { link: PhoneLink; ge
   const s = gemma?.state ?? 'none';
   const pct = Math.min(100, Math.round((gemma?.done ?? 0) * 100));
   const reason = gemmaDownloadReason(gemma?.downloadReason);
-  const diagnostic = gemma?.downloadReason == null ? reason : `${reason || 'Android download reason'} (code ${gemma.downloadReason}, status ${gemma.downloadStatus ?? 'unknown'})`;
+  const diagnostic = gemma?.downloadError || (gemma?.downloadReason == null ? reason : `${reason || 'Android download reason'} (code ${gemma.downloadReason}, status ${gemma.downloadStatus ?? 'unknown'})`);
   const get = (model: 'gemma4' | 'gemma3-1b') => (setNote(''), void gemmaGet(model).catch((e) => setNote(errorText(e))));
   return (
     <>
@@ -237,7 +237,7 @@ export function GemmaStep({ link, gemma, onSave, onDone }: { link: PhoneLink; ge
         <>
           <progress max={100} value={s === 'checking' ? 100 : pct} aria-label="Gemma download" />
           <p role="status">
-            {s === 'checking' ? 'Checking the download…' : s === 'waiting' ? `Waiting for a network (${pct}%). ${diagnostic}` : `${pct}%. ${gemma?.downloadedBytes != null ? `${(gemma.downloadedBytes / 1_000_000).toFixed(1)} / ${((gemma.totalBytes ?? 0) / 1_000_000).toFixed(1)} MB. ` : ''}Android download status ${gemma?.downloadStatus ?? 'unknown'}${gemma?.downloadReason ? `, reason ${gemma.downloadReason}` : ''}. You can leave Roohu, it goes on.`}
+            {s === 'checking' ? 'Checking the download…' : s === 'waiting' ? `Waiting for a network (${pct}%). ${diagnostic}` : `${pct}%. ${(gemma?.downloadedBytes != null ? (gemma.downloadedBytes / 1_000_000).toFixed(1) : '0.0')} / ${((gemma?.totalBytes ?? 0) / 1_000_000).toFixed(1)} MB downloaded. Keep Roohu open while it downloads.`}
           </p>
         </>
       )}
