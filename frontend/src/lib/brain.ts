@@ -278,7 +278,7 @@ export async function tryKey(link: PhoneLink, p: Provider, key: string): Promise
 }
 
 // ---------------------------------------------------------------------- gemma
-export type GemmaState = { state: 'none' | 'loading' | 'waiting' | 'checking' | 'ready' | 'failed'; done: number; lowMemory: boolean; downloadReason?: number; downloadStatus?: number; downloadError?: string; downloadedBytes?: number; totalBytes?: number; model?: 'gemma4' | 'gemma3-1b' };
+export type GemmaState = { state: 'none' | 'loading' | 'waiting' | 'checking' | 'ready' | 'failed'; done: number; lowMemory: boolean; engineStatus?: 'not_loaded' | 'loading' | 'loaded_gpu' | 'loaded_cpu' | 'failed'; engineError?: string; downloadReason?: number; downloadStatus?: number; downloadError?: string; downloadedBytes?: number; totalBytes?: number; model?: 'gemma4' | 'gemma3-1b' };
 export const gemmaState = (): Promise<GemmaState> =>
   invoke<GemmaState>('plugin:ultronbrain|gemmastatus').catch(() => ({ state: 'none', done: 0, lowMemory: false }) as GemmaState);
 /** Load Gemma before you ask, when it is the one that will answer. */
