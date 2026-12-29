@@ -416,6 +416,8 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
             synchronized(lock) {
                 engine?.close()
                 engine = null
+                engineStatus = "not_loaded"
+                engineError = null
                 clearParts()
                 model.delete()
                 File(activity.getExternalFilesDir(null), "gemma3-1b.litertlm").delete()
