@@ -6,7 +6,7 @@ vi.mock('@tauri-apps/api/core', () => ({
   invoke: async (c: string, a: Record<string, unknown>) => (native.calls.push([c, a]), native.reply(c, a)),
 }));
 
-import { answer, copyPcKeys, forgetPaidPcKeys, gemmaArgs, keyOwner, pcKeys, routes, sseText, tryKey, warmGemma, why, type Route } from './brain';
+import { answer, copyPcKeys, forgetPaidPcKeys, gemmaArgs, gemmaCanAnswer, keyOwner, pcKeys, routes, sseText, tryKey, warmGemma, why, type Route } from './brain';
 import { loadLink } from './phone';
 
 const NV = `nvapi-${'a'.repeat(40)}`;
@@ -162,6 +162,20 @@ describe('answers', () => {
     c.abort();
     await expect(waiting).rejects.toThrow();
     expect(native.calls.some(([n]) => n.endsWith('|aistop'))).toBe(true);
+  });
+});
+
+describe('offline Gemma vision capability', () => {
+  it('allows text with either downloaded model, but images only with Gemma 4 E2B', () => {
+    const gemma4 = { state: 'ready', done: 1, lowMemory: false, model: 'gemma4' } as const;
+    const gemma3 = { state: 'ready', done: 1, lowMemory: false, model: 'gemma3-1b' } as const;
+    const missing = { state: 'none', done: 0, lowMemory: false } as const;
+    expect(gemmaCanAnswer(gemma4, null)).toBe(true);
+    expect(gemmaCanAnswer(gemma4, 'data:image/jpeg;base64,x')).toBe(true);
+    expect(gemmaCanAnswer(gemma3, null)).toBe(true);
+    expect(gemmaCanAnswer(gemma3, 'data:image/jpeg;base64,x')).toBe(false);
+    expect(gemmaCanAnswer(missing, null)).toBe(false);
+    expect(gemmaCanAnswer(missing, 'data:image/jpeg;base64,x')).toBe(false);
   });
 });
 
