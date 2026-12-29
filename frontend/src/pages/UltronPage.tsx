@@ -21,7 +21,7 @@ import { PhoneSettings, pageBefore, WhatsNew, type SettingsPage } from '../compo
 import { UpdateSheet, useUpdate } from '../components/PhoneUpdate';
 import { LinkQr, PhoneScan } from '../components/PhoneLink';
 import { PhoneSetup, type SetupStep } from '../components/PhoneSetup';
-import { answer, cloudNames, forgetPcKeys, gemmaState, pcKeys, routes as phoneRoutes, warmGemma, why } from '../lib/brain';
+import { answer, cloudNames, forgetPcKeys, gemmaCanAnswer, gemmaState, pcKeys, routes as phoneRoutes, warmGemma, why } from '../lib/brain';
 import { hydrateVault } from '../lib/vault';
 import { parseCommand, runCommand } from '../lib/commands';
 import { routineCommand } from '../lib/routines';
@@ -1154,7 +1154,7 @@ export function UltronPage() {
       const offlineModel = isSynced() ? null : await gemmaState();
       // Gemma 3 1B is text-only. Never route an image to it: Gemma 4 E2B is
       // the only bundled phone model that can accept image input.
-      const localGemmaReady = offlineModel?.state === 'ready' && (!image || offlineModel.model === 'gemma4');
+      const localGemmaReady = offlineModel ? gemmaCanAnswer(offlineModel, image) : false;
       const alone = isSynced()
         ? []
         : phoneRoutes(loadLink(), pcKeys(), messages, image, localGemmaReady, { temperature: body.temperature, max_tokens: body.max_tokens });
