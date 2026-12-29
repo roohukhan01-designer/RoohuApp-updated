@@ -289,9 +289,7 @@ def test_rust_config_denies_yanked_unsound_and_unknown_sources():
 
 def test_only_exact_reviewed_signed_tauri_git_sources_are_allowed(tmp_path):
     path = tmp_path / "Cargo.lock"
-    source = gate.REVIEWED_CARGO_GIT_SOURCES[
-        ("tauri-plugin-notification", "2.8.1")
-    ]
+    source = gate.REVIEWED_CARGO_GIT_SOURCES[("tauri-plugin-notification", "2.8.1")]
     path.write_text(
         '[[package]]\nname="tauri-plugin-notification"\n'
         'version="2.8.1"\nsource="' + source + '"\n'
