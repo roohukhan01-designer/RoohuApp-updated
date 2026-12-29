@@ -675,13 +675,13 @@ export function UltronPage() {
         humanoidRef.current?.contentWindow?.postMessage({ state }, '*'); // sandboxed: no origin to name; it only carries a state
       }
     };
-    const fast = setInterval(push, 150);
+    const fast = setInterval(push, 500);
     const slow = setInterval(() => {
       fetch(hub() + '/v1/ultron/presence', { headers: authHeaders() })
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => { desktop = DESKTOP[d?.state] ?? 'idle'; push(true); })
         .catch(() => undefined);
-    }, 700);
+    }, 2000);
     return () => { clearInterval(fast); clearInterval(slow); };
   }, [look, humanoidOrigin]);
   // Which side panels are folded away, remembered between visits.
