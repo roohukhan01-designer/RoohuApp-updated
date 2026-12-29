@@ -281,6 +281,10 @@ export async function tryKey(link: PhoneLink, p: Provider, key: string): Promise
 export type GemmaState = { state: 'none' | 'loading' | 'waiting' | 'checking' | 'ready' | 'failed'; done: number; lowMemory: boolean; engineStatus?: 'not_loaded' | 'loading' | 'loaded_gpu' | 'loaded_cpu' | 'failed'; engineError?: string; downloadReason?: number; downloadStatus?: number; downloadError?: string; downloadedBytes?: number; totalBytes?: number; model?: 'gemma4' | 'gemma3-1b' };
 export const gemmaState = (): Promise<GemmaState> =>
   invoke<GemmaState>('plugin:ultronbrain|gemmastatus').catch(() => ({ state: 'none', done: 0, lowMemory: false }) as GemmaState);
+
+/** A local image request needs the vision-capable Gemma 4 model, never Gemma 3 1B. */
+export const gemmaCanAnswer = (state: GemmaState, image: string | null): boolean =>
+  state.state === 'ready' && (!image || state.model === 'gemma4');
 /** Load Gemma before you ask, when it is the one that will answer. */
 export async function warmGemma(link: PhoneLink): Promise<void> {
   const g = await gemmaState();
