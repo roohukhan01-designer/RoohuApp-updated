@@ -41,8 +41,8 @@ dbus-secret-service-keyring-store = { version = "1.1", features = ["crypto-rust"
 zbus = { version = "6.9.0", default-features = false, features = ["default-rt", "service"] }
 
 [patch.crates-io]
-tauri-plugin-notification = { git = "https://github.com/owenpkent/plugins-workspace", rev = "b5658b33da66493972e5430d80817897aaaa5079" }
-tauri-plugin-single-instance = { git = "https://github.com/owenpkent/plugins-workspace", rev = "f88a7fdae2e6467803a5ac7fd5cc58f066b4eb58" }
+tauri-plugin-notification = { git = "https://github.com/tauri-apps/plugins-workspace", rev = "b5658b33da66493972e5430d80817897aaaa5079" }
+tauri-plugin-single-instance = { git = "https://github.com/tauri-apps/plugins-workspace", rev = "f88a7fdae2e6467803a5ac7fd5cc58f066b4eb58" }
 
 [features]
 default = ["custom-protocol"]
