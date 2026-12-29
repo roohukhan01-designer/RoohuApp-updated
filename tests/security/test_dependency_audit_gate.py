@@ -279,7 +279,12 @@ def test_rust_config_denies_yanked_unsound_and_unknown_sources():
     config = gate.tomllib.loads(text)
     assert config["advisories"]["yanked"] == "deny"
     assert config["advisories"]["unsound"] == "all"
-    assert config["sources"] == {"unknown-registry": "deny", "unknown-git": "deny"}
+    assert config["sources"] == {
+        "unknown-registry": "deny",
+        "unknown-git": "deny",
+        "required-git-spec": "rev",
+        "allow-git": ["https://github.com/tauri-apps/plugins-workspace"],
+    }
 
 
 def test_only_exact_reviewed_signed_tauri_git_sources_are_allowed(tmp_path):
