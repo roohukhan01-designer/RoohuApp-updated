@@ -155,6 +155,8 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
     private var engine: Engine? = null
     private var onGpu = false
     @Volatile private var checking = false
+    @Volatile private var engineStatus = "not_loaded"
+    @Volatile private var engineError: String? = null
 
     /**
      * The graphics chip is faster, but a bad driver can crash the whole app. Each risky step
@@ -166,16 +168,18 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
 
     private fun engine(): Engine {
         engine?.let { return it }
+        engineStatus = "loading"
+        engineError = null
         fun start(b: Backend) = Engine(
             EngineConfig(model.path, b, visionBackend = b, maxNumTokens = 4096, cacheDir = activity.cacheDir.path)
         ).also { it.initialize() }
         if (prefs.getInt(GPU_STRIKES, 0) < 2) {
             strike()
             try {
-                return start(Backend.GPU()).also { engine = it; onGpu = true; clearStrikes() }
+                return start(Backend.GPU()).also { engine = it; onGpu = true; engineStatus = "loaded_gpu"; clearStrikes() }
             } catch (_: Throwable) { noGpu() } // no usable graphics chip: the processor below
         }
-        return start(Backend.CPU()).also { engine = it; onGpu = false }
+        return start(Backend.CPU()).also { engine = it; onGpu = false; engineStatus = "loaded_cpu" }
     }
 
     private fun noGpu() = prefs.edit().putInt(GPU_STRIKES, 2).commit()
@@ -183,7 +187,7 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun gemmawarm(invoke: Invoke) {
         if (model.exists()) work.execute {
-            try { synchronized(lock) { engine() } } catch (e: Throwable) { Log.w("Roohu", "Gemma", e) }
+            try { synchronized(lock) { engine() } } catch (e: Throwable) { engineStatus = "failed"; engineError = "${e.javaClass.simpleName}: ${e.message ?: "Engine initialization failed"}".take(240); Log.w("Roohu", "Gemma", e) }
         }
         invoke.resolve()
     }
@@ -237,7 +241,9 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
                 invoke.resolve()
             } catch (e: Throwable) {
                 if (stopped && onGpu) clearStrikes() // you stopped it, it didn't crash
-                Log.w("Roohu", "Gemma", e) // the engine's own words help nobody on screen
+                engineStatus = "failed"
+                engineError = "${e.javaClass.simpleName}: ${e.message ?: "Inference failed"}".take(240)
+                Log.w("Roohu", "Gemma", e)
                 invoke.reject(if (stopped) "Stopped" else e.message?.takeIf { it.startsWith("Gemma 3 1B is text-only") } ?: "Gemma couldn’t run on this phone. Close other apps and try again, or add a free AI key.")
             }
         }
@@ -251,6 +257,8 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
         synchronized(lock) {
             if (downloadRunning) return invoke.reject("A model download is already running.")
             if (engine != null) { engine?.close(); engine = null }
+            engineStatus = "not_loaded"
+            engineError = null
         }
         if (!prefs.edit().putString(MODEL, args.model).commit()) return invoke.reject("Could not save the selected model.")
         val required = if (args.model == "gemma3-1b") GEMMA3_SIZE else GEMMA4_SIZE
@@ -380,6 +388,8 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
         }.totalMem
         out.put("lowMemory", ram < 5_500_000_000)
         out.put("model", selectedModel)
+        out.put("engineStatus", engineStatus)
+        engineError?.let { out.put("engineError", it) }
         val expected = modelSize
         val bytes = if (model.exists()) expected else part.length()
         val state = when {
