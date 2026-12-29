@@ -1151,13 +1151,19 @@ export function UltronPage() {
               ['/v1/chat/completions', { ...body, model: LOCAL_MODEL }, authHeaders()],
             ];
 
+      const offlineModel = isSynced() ? null : await gemmaState();
+      // Gemma 3 1B is text-only. Never route an image to it: Gemma 4 E2B is
+      // the only bundled phone model that can accept image input.
+      const localGemmaReady = offlineModel?.state === 'ready' && (!image || offlineModel.model === 'gemma4');
       const alone = isSynced()
         ? []
-        : phoneRoutes(loadLink(), pcKeys(), messages, image, (await gemmaState()).state === 'ready', { temperature: body.temperature, max_tokens: body.max_tokens });
+        : phoneRoutes(loadLink(), pcKeys(), messages, image, localGemmaReady, { temperature: body.temperature, max_tokens: body.max_tokens });
       if (runId !== runIdRef.current) return;
       if (!isSynced() && !alone.length) {
         historyRef.current.pop();
-        say({ role: 'system', text: 'I need a brain first: link your PC, add a free AI key, or use Gemma on this phone.' });
+        say({ role: 'system', text: image && offlineModel?.state === 'ready' && offlineModel.model === 'gemma3-1b'
+          ? 'Your downloaded Gemma 3 1B model is text-only. For offline picture understanding, install Gemma 4 E2B. Otherwise add a vision-capable AI key.'
+          : 'I need a brain first: link your PC, add a free AI key, or use Gemma on this phone.' });
         setSetup('start');
         abortRef.current = null;
         return resume();
