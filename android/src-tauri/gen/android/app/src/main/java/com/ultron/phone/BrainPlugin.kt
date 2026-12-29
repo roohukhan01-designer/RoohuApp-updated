@@ -2,7 +2,6 @@ package com.ultron.phone
 
 import android.app.Activity
 import android.app.ActivityManager
-import android.app.DownloadManager
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -27,6 +26,8 @@ import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.SamplerConfig
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.KeyStore
@@ -136,14 +137,20 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
 
     // ---------------------------------------------------------------- gemma
     private val prefs = activity.getSharedPreferences("gemma", Context.MODE_PRIVATE)
-    private val downloads = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
     private val selectedModel get() = prefs.getString(MODEL, "gemma4") ?: "gemma4"
     private val model get() = File(activity.getExternalFilesDir(null), if (selectedModel == "gemma3-1b") "gemma3-1b.litertlm" else "gemma.litertlm")
     private val modelSize get() = if (selectedModel == "gemma3-1b") GEMMA3_SIZE else GEMMA4_SIZE
     private val modelSha get() = if (selectedModel == "gemma3-1b") GEMMA3_SHA256 else GEMMA4_SHA256
     private val modelUrl get() = if (selectedModel == "gemma3-1b") GEMMA3_URL else GEMMA4_URL
-    /** Android may save it as gemma-1.part, after a restart for example: clear them all, or 2.5 GB stays behind. */
-    private fun clearParts() = activity.getExternalFilesDir(null)?.listFiles { f -> f.name.endsWith(".part") }?.forEach { it.delete() }
+    private val part get() = File(activity.getExternalFilesDir(null), if (selectedModel == "gemma3-1b") "gemma3-1b.part" else "gemma4.part")
+    private fun clearParts() {
+        activity.getExternalFilesDir(null)?.let { dir ->
+            listOf("gemma.part", "gemma4.part", "gemma3-1b.part").forEach { File(dir, it).delete() }
+        }
+    }
+    @Volatile private var downloadRunning = false
+    @Volatile private var cancelDownload = false
+    @Volatile private var downloadConnection: HttpURLConnection? = null
     private val lock = Any()
     private var engine: Engine? = null
     private var onGpu = false
@@ -241,102 +248,159 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
         val args = invoke.parseArgs(GemmaGetArgs::class.java)
         if (args.model !in setOf("gemma4", "gemma3-1b")) return invoke.reject("Unknown Gemma model")
         val dir = activity.getExternalFilesDir(null) ?: return invoke.reject("This phone has no storage for it")
-        downloads.remove(prefs.getLong(ID, -1))
-        clearParts()
-        val required = if (args.model == "gemma3-1b") GEMMA3_SIZE else GEMMA4_SIZE
-        val url = if (args.model == "gemma3-1b") GEMMA3_URL else GEMMA4_URL
-        if (dir.usableSpace < required + 300_000_000) return invoke.reject("Not enough free storage. Clear space and try again.")
         synchronized(lock) {
-            engine?.close()
-            engine = null
+            if (downloadRunning) return invoke.reject("A model download is already running.")
+            if (engine != null) { engine?.close(); engine = null }
         }
         if (!prefs.edit().putString(MODEL, args.model).commit()) return invoke.reject("Could not save the selected model.")
-        val r = DownloadManager.Request(Uri.parse(url))
-            .setTitle("Gemma for Roohu")
-            .setDescription("Downloading the verified on-device AI model")
-            .setMimeType("application/octet-stream")
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalFilesDir(activity, null, "gemma.part")
-            .setAllowedOverMetered(true) // The user explicitly started this download; Android may classify Wi-Fi hotspots as metered.
-            .setAllowedOverRoaming(false)
-            .addRequestHeader("User-Agent", "Roohu-Android/2.0 (LiteRT-LM model download)")
-        val id = downloads.enqueue(r)
-        // Persist the new ID only after Android accepts the request.
-        if (!prefs.edit().putLong(ID, id).remove(GPU_STRIKES).remove(FAILED).commit()) {
-            downloads.remove(id)
-            return invoke.reject("Could not save the download state. Check phone storage and try again.")
+        val required = if (args.model == "gemma3-1b") GEMMA3_SIZE else GEMMA4_SIZE
+        val target = File(dir, if (args.model == "gemma3-1b") "gemma3-1b.litertlm" else "gemma.litertlm")
+        val partial = File(dir, if (args.model == "gemma3-1b") "gemma3-1b.part" else "gemma4.part")
+        if (target.exists()) target.delete()
+        val remaining = (required - partial.length()).coerceAtLeast(0L)
+        if (dir.usableSpace < remaining + 150_000_000L) return invoke.reject("Not enough free storage. Roohu needs space for the remaining model download.")
+        cancelDownload = false
+        downloadRunning = true
+        prefs.edit().putString(DL_STATE, "loading").putLong(DL_BYTES, partial.length()).putLong(DL_TOTAL, required).remove(DL_ERROR).remove(FAILED).commit()
+        val url = if (args.model == "gemma3-1b") GEMMA3_URL else GEMMA4_URL
+        val expectedSha = if (args.model == "gemma3-1b") GEMMA3_SHA256 else GEMMA4_SHA256
+        work.execute {
+            try {
+                downloadModel(url, partial, required)
+                val ok = partial.length() == required && sha256(partial) == expectedSha
+                if (!ok) throw IOException("The downloaded model failed its size or SHA-256 check. The partial file was kept; retry the download.")
+                if (target.exists() && !target.delete()) throw IOException("Could not replace the previous model file.")
+                if (!partial.renameTo(target)) throw IOException("Download verified, but Android could not save the final model file.")
+                prefs.edit().putString(DL_STATE, "ready").putLong(DL_BYTES, required).putLong(DL_TOTAL, required).remove(DL_ERROR).commit()
+            } catch (e: Exception) {
+                val message = if (cancelDownload) "Download paused. Tap Download again to resume." else (e.message ?: "Network download failed.")
+                prefs.edit().putString(DL_STATE, "failed").putLong(DL_BYTES, partial.length()).putLong(DL_TOTAL, required).putString(DL_ERROR, message).commit()
+                Log.w("Roohu", "Gemma download", e)
+            } finally {
+                downloadConnection?.disconnect()
+                downloadConnection = null
+                downloadRunning = false
+            }
         }
         invoke.resolve()
     }
 
-    /** The setup screen asks this once a second while it shows. */
+    /** Stream large Xet/Hugging Face files directly; retain partial bytes and resume with HTTP Range. */
+    private fun downloadModel(url: String, partial: File, expectedSize: Long) {
+        var attempt = 0
+        while (attempt < 3) {
+            if (cancelDownload) throw IOException("Download cancelled")
+            val offset = partial.length()
+            var connection: HttpURLConnection? = null
+            try {
+                connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = true
+                    connectTimeout = 30_000
+                    readTimeout = 45_000
+                    requestMethod = "GET"
+                    useCaches = false
+                    setRequestProperty("User-Agent", "Roohu-Android/2.1 (LiteRT-LM model downloader)")
+                    setRequestProperty("Accept", "application/octet-stream")
+                    setRequestProperty("Accept-Encoding", "identity")
+                    if (offset > 0L) setRequestProperty("Range", "bytes=$offset-")
+                }
+                downloadConnection = connection
+                val code = connection.responseCode
+                if (code != HttpURLConnection.HTTP_OK && code != HttpURLConnection.HTTP_PARTIAL) throw IOException("Model host returned HTTP $code.")
+                val append = code == HttpURLConnection.HTTP_PARTIAL
+                if (append) {
+                    val range = connection.getHeaderField("Content-Range")
+                    val match = Regex("bytes (\\d+)-(\\d+)/(\\d+|\\*)").find(range ?: "") ?: throw IOException("Model host returned an invalid resume response.")
+                    if (match.groupValues[1].toLong() != offset) throw IOException("Model host resumed at the wrong byte. Retry the download.")
+                    val total = match.groupValues[3].toLongOrNull() ?: expectedSize
+                    if (total != expectedSize) throw IOException("Model size does not match the expected model.")
+                } else {
+                    if (offset > 0L) partial.delete()
+                    val length = connection.contentLengthLong
+                    if (length > 0L && length != expectedSize) throw IOException("Model host returned an unexpected file size.")
+                }
+                connection.inputStream.use { input ->
+                    FileOutputStream(partial, append).use { output ->
+                        val buffer = ByteArray(1024 * 1024)
+                        var sinceUpdate = 0L
+                        while (true) {
+                            if (cancelDownload) throw IOException("Download cancelled")
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            output.write(buffer, 0, count)
+                            sinceUpdate += count
+                            if (sinceUpdate >= 1024 * 1024) {
+                                output.flush()
+                                prefs.edit().putLong(DL_BYTES, partial.length()).apply()
+                                sinceUpdate = 0L
+                            }
+                        }
+                        output.fd.sync()
+                    }
+                }
+                prefs.edit().putLong(DL_BYTES, partial.length()).putLong(DL_TOTAL, expectedSize).apply()
+                if (partial.length() == expectedSize) return
+                throw IOException("Download ended early (\${partial.length()} of $expectedSize bytes). Retrying from the saved point.")
+            } catch (e: Exception) {
+                if (cancelDownload) throw IOException("Download paused.")
+                attempt++
+                if (attempt >= 3) throw e
+                try { Thread.sleep(1500L * attempt) } catch (_: InterruptedException) { throw IOException("Download paused.") }
+            } finally {
+                connection?.disconnect()
+                if (downloadConnection === connection) downloadConnection = null
+            }
+        }
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(1024 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /** The setup screen polls this once a second; bytes come from the actual file on disk. */
     @Command
     fun gemmastatus(invoke: Invoke) {
         val out = JSObject()
         val ram = ActivityManager.MemoryInfo().also {
             (activity.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it)
         }.totalMem
-        out.put("lowMemory", ram < 5_500_000_000) // phones sold as "6 GB" report a little less
-        out.put("done", 0)
+        out.put("lowMemory", ram < 5_500_000_000)
         out.put("model", selectedModel)
-        out.put("state", when {
+        val expected = modelSize
+        val bytes = if (model.exists()) expected else part.length()
+        val state = when {
             model.exists() -> "ready"
             checking -> "checking"
-            else -> downloads.query(DownloadManager.Query().setFilterById(prefs.getLong(ID, -1))).use { q ->
-                fun num(column: String) = q.getLong(q.getColumnIndexOrThrow(column))
-                if (!q.moveToFirst()) return@use if (prefs.getBoolean(FAILED, false)) "failed" else "none"
-                val downloaded = num(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
-                val total = num(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
-                out.put("done", if (total > 0) downloaded.toDouble() / total else downloaded.toDouble() / modelSize)
-                out.put("downloadedBytes", downloaded)
-                out.put("totalBytes", if (total > 0) total else modelSize)
-                val status = num(DownloadManager.COLUMN_STATUS).toInt()
-                val reason = num(DownloadManager.COLUMN_REASON).toInt()
-                out.put("downloadReason", reason)
-                out.put("downloadStatus", status)
-                when (status) {
-                    DownloadManager.STATUS_SUCCESSFUL -> {
-                        val at = Uri.parse(q.getString(q.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI))).path!!
-                        check(File(at))
-                        "checking"
-                    }
-                    DownloadManager.STATUS_FAILED -> "failed"
-                    DownloadManager.STATUS_PAUSED -> "waiting"
-                    else -> "loading"
-                }
-            }
-        })
-        invoke.resolve(out)
-    }
-
-    /** Only the exact file Google published is ever loaded. */
-    private fun check(part: File) {
-        checking = true
-        work.execute {
-            try {
-                val sha = MessageDigest.getInstance("SHA-256")
-                part.inputStream().use { f ->
-                    val buf = ByteArray(1 shl 20)
-                    while (true) { val n = f.read(buf); if (n < 0) break; sha.update(buf, 0, n) }
-                }
-                val ok = sha.digest().joinToString("") { "%02x".format(it) } == modelSha && part.renameTo(model)
-                if (!ok) prefs.edit().putBoolean(FAILED, true).commit()
-            } catch (_: Exception) {
-                prefs.edit().putBoolean(FAILED, true).commit()
-            } finally {
-                downloads.remove(prefs.getLong(ID, -1)) // forgets the download; the renamed file stays
-                checking = false
-            }
+            downloadRunning -> "loading"
+            prefs.getString(DL_STATE, "none") == "loading" -> "failed"
+            else -> prefs.getString(DL_STATE, "none") ?: "none"
         }
+        out.put("state", state)
+        out.put("downloadedBytes", bytes)
+        out.put("totalBytes", expected)
+        out.put("done", if (expected > 0L) bytes.toDouble() / expected else 0.0)
+        prefs.getString(DL_ERROR, null)?.let { out.put("downloadError", it) }
+        invoke.resolve(out)
     }
 
     @Command
     fun gemmadelete(invoke: Invoke) {
+        cancelDownload = true
+        downloadConnection?.disconnect()
         work.execute {
+            while (downloadRunning) Thread.sleep(100)
             synchronized(lock) {
                 engine?.close()
                 engine = null
-                downloads.remove(prefs.getLong(ID, -1))
                 clearParts()
                 model.delete()
                 File(activity.getExternalFilesDir(null), "gemma3-1b.litertlm").delete()
@@ -470,6 +534,10 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
         const val MODEL = "model"
         const val ID = "download"
         const val FAILED = "failed"
+        const val DL_STATE = "download_state"
+        const val DL_BYTES = "download_bytes"
+        const val DL_TOTAL = "download_total"
+        const val DL_ERROR = "download_error"
         const val GPU_STRIKES = "gpu_strikes"
         const val VAULT_ALIAS = "com.ultron.phone.vault"
         const val VAULT_IV = "iv"
