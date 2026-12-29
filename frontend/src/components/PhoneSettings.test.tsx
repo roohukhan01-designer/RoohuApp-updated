@@ -44,7 +44,7 @@ it('keeps every setting reachable', () => {
   const linked = { linked: true, adhd: false };
   const on: [SettingsPage, string[], Partial<Props>?][] = [
     ['ai', ['OpenRouter', 'NVIDIA', 'Google', 'Claude', 'OpenAI', 'Gemma on this phone', 'Another AI']],
-    ['gemma', ['Download (2.5 GB']],
+    ['gemma', ['Gemma 4 E2B', 'Gemma 3 1B', 'Download selected model']],
     ['other', ['API key', 'Model', 'API address']],
     ['pc', ['Standalone', 'Linked to my PC']],
     ['pc', ['Your PC answers with'], linked],
