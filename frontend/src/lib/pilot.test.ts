@@ -6,12 +6,13 @@ vi.mock('@tauri-apps/api/core', () => ({
   invoke: async (c: string, a: unknown) => {
     native.calls.push([c, a]);
     if (native.fail) throw { message: 'off' }; // as Android's plugins do
+    if (c === 'plugin:ultronpilot|captureScreen') return { image: 'jpeg-base64' };
     return { said: 'Alarm set.' };
   },
 }));
 
 import { loadLink } from './phone';
-import { fly, pilotRoutes, isPhoneActionRequest, isScreenQuestion } from './pilot';
+import { captureScreen, fly, pilotRoutes, isPhoneActionRequest, isScreenQuestion } from './pilot';
 
 const NV = `nvapi-${'a'.repeat(40)}`;
 const link = { ...loadLink(), nvidia: NV, gemmaFirst: true };
@@ -80,4 +81,11 @@ it.each([
   'What do you see in the picture?',
 ])('does not capture the screen for unrelated request: %s', (text) => {
   expect(isScreenQuestion(text)).toBe(false);
+});
+
+
+it('captures the screen only through the explicit accessibility command', async () => {
+  native.calls.length = 0;
+  expect(await captureScreen()).toBe('jpeg-base64');
+  expect(native.calls[0]?.[0]).toBe('plugin:ultronpilot|captureScreen');
 });
