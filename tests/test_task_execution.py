@@ -5,12 +5,12 @@ from ultron.server.task_execution import TaskExecution
 
 def test_steps_are_recorded_in_execution_order():
     run = TaskExecution("open a page and save a file")
-    first = run.record("desktop_elements", {}, "Read the current page.")
-    second = run.record("desktop_click", {"name": "Save"}, "Saved successfully.")
+    first = run.record("desktop_click", {"name": "Open"}, "Clicked Open.")
+    second = run.record("desktop_type", {"text": "hello"}, "Typed successfully.")
     assert [step.number for step in run.steps] == [1, 2]
-    assert first.status == "reported"
+    assert first.status == "verified"
     assert second.status == "verified"
-    assert not run.completion_allowed
+    assert run.completion_allowed
 
 
 def test_explicit_success_evidence_allows_completion():
@@ -57,3 +57,11 @@ def test_tool_result_text_is_bounded_and_arguments_are_copied():
     args["text"] = "changed"
     assert step.arguments == {"text": "hello"}
     assert len(step.result) == 1000
+
+
+def test_read_only_tools_do_not_block_action_completion():
+    run = TaskExecution("check the weather and open the browser")
+    assert run.record("get_weather", {"location": "Islamabad"}, "Sunny.") is None
+    run.record("open_app", {"name": "Browser"}, "Opened successfully.")
+    assert len(run.steps) == 1
+    assert run.completion_allowed
