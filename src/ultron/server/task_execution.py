@@ -22,13 +22,14 @@ _FAILED = re.compile(
 )
 _NO_CHANGE = re.compile(r"nothing on the page changed|no change detected", re.I)
 _MUTATING_PREFIXES = (
-    "desktop_", "browser_click", "browser_type", "browser_key", "open_app",
+    "desktop_", "browser_open", "browser_click", "browser_type", "browser_key", "browser_devtools", "open_app",
     "open_website", "close_app", "clean_temp_files", "set_", "add_",
     "delete_", "remove_", "move_", "send_", "draft_", "cancel_", "install_",
     "play_", "pause_", "stop_", "lock_", "power", "media_control", "self_dev",
     "pilot_", "run_", "restart_", "shutdown_", "reboot_", "create_", "update_",
     "switch_", "enable_", "disable_",
 )
+_READ_ONLY_TOOLS = {"desktop_elements", "desktop_point", "browser_read", "read_screen", "read_clipboard", "find_files", "calendar_events", "list_reminders", "system_status", "startup_apps", "check_email", "get_weather", "web_search", "app_usage"}
 _VERIFIED = re.compile(
     r"\b(?:verified|successfully (?:opened|saved|sent|created|deleted|updated|downloaded|installed|"
     r"clicked|typed|pressed|played|paused|moved|closed|launched)|"
@@ -55,7 +56,7 @@ class TaskExecution:
     def record(self, tool: str, arguments: dict[str, Any], result: str) -> TaskStep | None:
         """Record state-changing tools; read-only lookups do not gate task completion."""
         name = str(tool).lower()
-        if not name.startswith(_MUTATING_PREFIXES):
+        if name in _READ_ONLY_TOOLS or not name.startswith(_MUTATING_PREFIXES):
             return None
         text = str(result or "")
         if _PENDING.search(text):
