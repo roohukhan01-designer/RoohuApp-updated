@@ -199,3 +199,8 @@ class TaskExecution:
             + "\n"
             + state
         )
+
+
+def next_tool_batch(calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Execute one proposed action at a time so later steps use fresh evidence."""
+    return calls[:1]
