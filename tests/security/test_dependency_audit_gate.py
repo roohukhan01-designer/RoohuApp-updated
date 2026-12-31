@@ -469,3 +469,20 @@ def test_eventsource_exception_is_guarded_to_rig_core_and_exact_patch(tmp_path):
     )
     with pytest.raises(gate.AuditError, match="parent conditions"):
         gate.validate_parent_conditions(policy, path)
+
+
+def test_repository_rust_sse_exception_matches_only_patched_lock_entry():
+    root = Path(__file__).resolve().parents[2]
+    lockfile = root / "rust/Cargo.lock"
+    policy = gate.read_policy(root / ".github/security/advisory-exceptions.json")
+    entry = next(
+        item
+        for item in policy
+        if item["lockfile"] == "rust/Cargo.lock"
+        and item["package"] == "eventsource-stream"
+    )
+    packages = gate.lock_packages(lockfile, "rust/Cargo.lock")
+    assert gate.scoped_exceptions([entry], packages, "rust/Cargo.lock") == [entry]
+    gate.validate_parent_conditions([entry], lockfile)
+    config = gate.tomllib.loads(gate.cargo_config([entry]))
+    assert config["advisories"]["ignore"][0]["id"] == "RUSTSEC-2026-0733"
