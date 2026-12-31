@@ -35,6 +35,9 @@ dependencies = [
     "click>=8",
     "croniter>=2.0",
     "datasets>=5.0.1",
+    # PyArrow 26.0.1 fixes CVE-2026-111497; keep its optional NumPy integration compatible.
+    "numpy>=2.0,<2.3",
+    "pyarrow>=26.0.1,<27",
     "ddgs>=9.11.4",
     "httpx>=0.27",
     "filelock>=4.2.1",
