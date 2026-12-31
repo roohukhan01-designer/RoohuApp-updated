@@ -106,17 +106,21 @@ def _structured_status(result: str) -> str | None:
     verified = payload.get("verified")
     changed = payload.get("changed")
     status = str(payload.get("status", "")).strip().lower()
-    if success is False or verified is False or status in {
-        "failed", "failure", "error", "denied", "cancelled", "canceled"
-    }:
+    if (
+        success is False
+        or verified is False
+        or status in {"failed", "failure", "error", "denied", "cancelled", "canceled"}
+    ):
         return "failed"
     if status in {"pending", "awaiting_confirmation", "requires_confirmation"}:
         return "pending"
     if changed is False:
         return "unverified"
-    if success is True or verified is True or status in {
-        "success", "succeeded", "completed", "complete", "verified"
-    }:
+    if (
+        success is True
+        or verified is True
+        or status in {"success", "succeeded", "completed", "complete", "verified"}
+    ):
         return "verified"
     return None
 
