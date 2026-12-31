@@ -93,3 +93,28 @@ def test_setting_and_media_success_messages_are_verified():
     run.record("media_control", {"action": "resume"}, "Playback resumed.")
     assert [step.status for step in run.steps] == ["verified", "verified"]
     assert run.completion_allowed
+
+
+def test_structured_success_is_verified_without_keyword_matching():
+    run = TaskExecution("save the file")
+    run.record("desktop_click", {}, '{"success": true, "message": "OK"}')
+    assert run.steps[0].status == "verified"
+    assert run.completion_allowed
+
+
+def test_structured_failure_overrides_success_sounding_message():
+    run = TaskExecution("save the file")
+    run.record(
+        "desktop_click", {},
+        '{"success": false, "message": "Saved", "error": "permission denied"}',
+    )
+    assert run.steps[0].status == "failed"
+    assert not run.completion_allowed
+
+
+def test_structured_pending_and_no_change_are_not_success():
+    run = TaskExecution("send the message")
+    run.record("send_message", {}, '{"status": "requires_confirmation"}')
+    run.record("desktop_click", {}, '{"success": true, "changed": false}')
+    assert [step.status for step in run.steps] == ["pending", "unverified"]
+    assert not run.completion_allowed
