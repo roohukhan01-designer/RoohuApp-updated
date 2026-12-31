@@ -66,6 +66,21 @@
       "reason": "The fix (5.25.0) needs huggingface-hub 2, which the pinned litellm 1.109.1 does not allow, and a newer vLLM; moving them together is a separate upgrade that needs its own validation. The flaw is only in the server started by the 'transformers serve' command. Ultron never starts it and only imports model and tokenizer classes. Remove this exception with that upgrade.",
       "upstream": "https://github.com/advisories/GHSA-p9cj-vqc4-6qf6",
       "expires": "2027-01-21"
+    },
+    {
+      "lockfile": "rust/Cargo.lock",
+      "package": "eventsource-stream",
+      "version": "0.2.3",
+      "only_parents": {
+        "rig-core": "0.31.0"
+      },
+      "only_source": "git+https://github.com/jpopesculian/eventsource-stream?rev=665393df292ced43b7932b67d54c79a68bebe301#665393df292ced43b7932b67d54c79a68bebe301",
+      "advisories": [
+        "RUSTSEC-2026-0733"
+      ],
+      "reason": "No fixed crates.io release exists yet. The lockfile is pinned to upstream PR #10 commit 665393df, which fixes the UTF-8 BOM byte offset by slicing with the full BOM byte length. This removes the reported panic for BOM-prefixed SSE streams. The exception is restricted to this exact git revision and rig-core 0.31.0; remove it when upstream publishes a patched release.",
+      "upstream": "https://github.com/jpopesculian/eventsource-stream/pull/10",
+      "expires": "2027-02-15"
     }
   ]
 }
