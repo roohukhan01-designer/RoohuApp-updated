@@ -68,6 +68,8 @@
     "katex": "$katex",
     "workbox-build": {
       "glob": "^14.0.4"
-    }
+    },
+    "minimatch@^11.0.0": "^11.0.23",
+    "@isaacs/nonrecursive-glob-match": "^1.1.11"
   }
 }
