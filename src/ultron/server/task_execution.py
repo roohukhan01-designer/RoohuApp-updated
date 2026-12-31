@@ -17,7 +17,9 @@ _PENDING = re.compile(
 )
 _FAILED = re.compile(
     r"\b(?:tool failed|unknown tool|not available|permission denied|owner lock is on|"
-    r"access denied|could not|couldn't|unable to|stopped:)\b|\berror\s*:",
+    r"access denied|could not|couldn't|unable to|stopped:|failed|failure)\b|"
+    r"\b(?:not|never) (?:opened|saved|sent|created|deleted|updated|downloaded|installed|"
+    r"clicked|typed|pressed|played|paused|moved|closed|launched)\b|\berror\s*:",
     re.I,
 )
 _NO_CHANGE = re.compile(r"nothing on the page changed|no change detected", re.I)
@@ -77,10 +79,8 @@ _READ_ONLY_TOOLS = {
     "app_usage",
 }
 _VERIFIED = re.compile(
-    r"\b(?:verified|successfully (?:opened|saved|sent|created|deleted|updated|downloaded|"
-    r"installed|clicked|typed|pressed|played|paused|moved|closed|launched)|"
-    r"(?:opened|saved|sent|created|deleted|updated|downloaded|installed|clicked|typed|"
-    r"pressed|played|paused|moved|closed|launched) successfully|clicked|typed|pressed)\b"
+    r"\b(?:verified|opened|saved|sent|created|deleted|updated|downloaded|installed|"
+    r"clicked|typed|pressed|played|paused|moved|closed|launched)\b"
     r"|; the page changed",
     re.I,
 )
