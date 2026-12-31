@@ -21,9 +21,19 @@ _FAILED = re.compile(
     re.I,
 )
 _NO_CHANGE = re.compile(r"nothing on the page changed|no change detected", re.I)
+_MUTATING_PREFIXES = (
+    "desktop_", "browser_click", "browser_type", "browser_key", "open_app",
+    "open_website", "close_app", "clean_temp_files", "set_", "add_",
+    "delete_", "remove_", "move_", "send_", "draft_", "cancel_", "install_",
+    "play_", "pause_", "stop_", "lock_", "power", "media_control", "self_dev",
+    "pilot_", "run_", "restart_", "shutdown_", "reboot_", "create_", "update_",
+    "switch_", "enable_", "disable_",
+)
 _VERIFIED = re.compile(
-    r"\b(?:verified|successfully (?:opened|saved|sent|created|deleted|updated|downloaded|installed)|"
-    r"(?:opened|saved|sent|created|deleted|updated|downloaded|installed) successfully)\b|; the page changed",
+    r"\b(?:verified|successfully (?:opened|saved|sent|created|deleted|updated|downloaded|installed|"
+    r"clicked|typed|pressed|played|paused|moved|closed|launched)|"
+    r"(?:opened|saved|sent|created|deleted|updated|downloaded|installed|clicked|typed|pressed|"
+    r"played|paused|moved|closed|launched) successfully|clicked|typed|pressed)\b|; the page changed",
     re.I,
 )
 
