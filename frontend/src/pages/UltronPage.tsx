@@ -1315,7 +1315,14 @@ export function UltronPage() {
         setLocal(route.name === 'Gemma');
         try {
           // Gemma gets the short rules and no worked example: every word costs it time.
-          const asked = route.name === 'Gemma' ? [{ role: 'system', content: systemPrompt(s, true) + known + language }, ...historyRef.current.slice(-HISTORY_LIMIT)] : messages;
+          const asked = route.name === 'Gemma'
+            ? [{
+                role: 'system',
+                content: systemPrompt(s, true) + known + language + (screenQuestion
+                  ? '\nThe attached image is a screenshot of the current phone screen. Describe only what is visible; you have not tapped or changed anything.'
+                  : ''),
+              }, ...historyRef.current.slice(-HISTORY_LIMIT)]
+            : messages;
           for await (const delta of answer(route, asked, image, abort.signal)) {
             if (runId !== runIdRef.current) return;
             feed(delta);
