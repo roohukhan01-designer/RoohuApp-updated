@@ -84,7 +84,7 @@ export const memoryNote = (said = '', recentContext = ''): string => {
   const stop = new Set(['about', 'after', 'again', 'also', 'answer', 'could', 'does', 'from', 'have', 'help', 'into', 'just', 'like', 'make', 'more', 'need', 'please', 'really', 'should', 'that', 'them', 'there', 'these', 'they', 'this', 'those', 'want', 'what', 'when', 'where', 'which', 'while', 'with', 'would', 'your']);
   // Short follow-ups often use "she", "that" or "what about it". Resolve them
   // against the last user turns before searching notes, without broadening normal questions.
-  const followUp = words(said).length <= 8 || /\\b(?:she|her|he|him|they|them|it|that|those|there|what about|and what|which one)\\b/i.test(said);
+  const followUp = /\\b(?:she|her|he|him|they|them|it|that|those|there|what about|and what|which one)\\b/i.test(said);
   const searchText = followUp ? `${said} ${recentContext}` : said;
   const query = [...new Set(words(searchText).filter((w) => w.length > 2 && !stop.has(w)))];
   const ranked = items.map((note, index) => {
