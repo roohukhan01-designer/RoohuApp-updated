@@ -2262,6 +2262,11 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
         calls = (
             msg.get("tool_calls") or _text_tool_calls(content) or _bare_call(content)
         )
+        # Never execute a precomputed chain of dependent actions in one batch.
+        # Run one tool, feed its real result back to the model, then re-plan.
+        # This prevents stale clicks/arguments when an earlier step changes the UI.
+        if len(calls) > 1:
+            calls = calls[:1]
         if not calls:
             text = content.strip()
             if unverified and not checked:
