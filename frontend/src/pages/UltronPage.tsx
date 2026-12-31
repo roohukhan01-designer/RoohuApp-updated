@@ -1091,7 +1091,7 @@ export function UltronPage() {
       // Away from the PC the phone looks things up itself; linked, the PC's brain does.
       const known =
         (onPhone() ? (isSynced() || visionRef.current ? '' : HANDS_NOTE) + (!isSynced() ? await facts(text, abort.signal) : '') : '') +
-        memoryNote(text);
+        memoryNote(text, historyRef.current.slice(0, -1).filter((turn) => turn.role === 'user').slice(-2).map((turn) => turn.content).join(' '));
       if (runId !== runIdRef.current) return;
       const language = replyIn(text, s.lang);
       const messages = [{ role: 'system', content: systemPrompt(s) + known + language }, ...persona, ...historyRef.current.slice(-HISTORY_LIMIT)];
