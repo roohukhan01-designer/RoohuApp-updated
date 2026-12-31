@@ -36,6 +36,7 @@ from ultron.engine.openai_compat_engines import normalize_openai_base_url
 from ultron.first_run import has_model, ollama_host, ollama_models
 from ultron.server.cloud_router import _int_env
 from ultron.server.ultron_safety import log_action, recent_actions, redact
+from ultron.server.task_execution import TaskExecution
 
 logger = logging.getLogger(__name__)
 
@@ -2202,6 +2203,7 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
     # and checked once instead of being spoken as "Done".
     no_change: set[str] = set()
     unverified = False
+    execution = TaskExecution(last)
     stalled = 0  # clicks in a row that changed nothing: after 2, stop and say so
     # Picking the target on a page ("the first result") needs a moment of thought:
     # with none, the model took #1 (the site logo) on Amazon 5/5; "low" on the first
@@ -2349,6 +2351,7 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
             changed_any = changed_any or "; the page changed" in result
             unverified = (unverified or _NO_CHANGE in result) and not changed_any
             yield {"type": "tool", "name": fn.get("name", ""), "phase": "end"}
+            execution.record(fn.get("name", ""), args, result)
             logger.warning(
                 "ultron tool %s %s -> %s",
                 fn.get("name"),
@@ -2358,6 +2361,8 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
             convo.append(
                 {"role": "tool", "tool_call_id": call.get("id", ""), "content": result}
             )
+        if execution.steps:
+            convo.append({"role": "system", "content": execution.instruction()})
         if conv in _DRAFTS:
             # Read the draft back from code, not the model: what the user
             # approves is exactly what would be sent (no paraphrased recipient).
