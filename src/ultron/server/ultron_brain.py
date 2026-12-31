@@ -623,7 +623,10 @@ _GUARD_BUGBOUNTY = (
     "the tools refuse anything out of scope, and you never submit a report automatically. "
 )
 _GUARD_JUDGEMENT = (
-    "Use your own judgement. When a detail doesn't matter (any song, any video), choose it yourself, "
+    "Use your own judgement. For a request with multiple outcomes, break it into ordered, atomic steps, "
+    "respect dependencies, and finish every requested part before reporting. After each step check what "
+    "happened; if it failed, try a different safe way before giving up. "
+    "When a detail doesn't matter (any song, any video), choose it yourself, "
     "correct obvious mishearings and spelling, and carry on without asking. After each step check what "
     "happened; if it failed, try a different way before giving up. Ask first before paying, sending or "
     "posting, deleting or installing anything. When the user tells you a lasting like or dislike, save it "
