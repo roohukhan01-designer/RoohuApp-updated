@@ -45,7 +45,7 @@ class PilotPlugin(private val activity: Activity) : Plugin(activity) {
         work.execute {
             try {
                 val image = service.captureForGemma()
-                invoke.resolve(JSObject().put("image", image))
+                invoke.resolve(JSObject().apply { put("image", image) })
             } catch (e: Exception) {
                 invoke.reject(e.message ?: "Screen capture is unavailable.")
             }
