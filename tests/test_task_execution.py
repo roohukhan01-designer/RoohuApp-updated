@@ -62,6 +62,7 @@ def test_tool_result_text_is_bounded_and_arguments_are_copied():
 def test_read_only_tools_do_not_block_action_completion():
     run = TaskExecution("check the weather and open the browser")
     assert run.record("get_weather", {"location": "Islamabad"}, "Sunny.") is None
+    assert run.record("desktop_elements", {}, "Read the current screen.") is None
     run.record("open_app", {"name": "Browser"}, "Opened successfully.")
     assert len(run.steps) == 1
     assert run.completion_allowed
