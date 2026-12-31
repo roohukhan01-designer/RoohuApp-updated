@@ -78,11 +78,15 @@ export const HANDS_NOTE =
   'answer only [look:orb] or [look:humanoid]. Never write that otherwise.';
 
 /** Retrieve the notes most relevant to this question instead of dumping the whole memory. */
-export const memoryNote = (said = ''): string => {
+export const memoryNote = (said = '', recentContext = ''): string => {
   const items = load();
   if (!items.length) return '';
   const stop = new Set(['about', 'after', 'again', 'also', 'answer', 'could', 'does', 'from', 'have', 'help', 'into', 'just', 'like', 'make', 'more', 'need', 'please', 'really', 'should', 'that', 'them', 'there', 'these', 'they', 'this', 'those', 'want', 'what', 'when', 'where', 'which', 'while', 'with', 'would', 'your']);
-  const query = [...new Set(words(said).filter((w) => w.length > 2 && !stop.has(w)))];
+  // Short follow-ups often use "she", "that" or "what about it". Resolve them
+  // against the last user turns before searching notes, without broadening normal questions.
+  const followUp = words(said).length <= 8 || /\\b(?:she|her|he|him|they|them|it|that|those|there|what about|and what|which one)\\b/i.test(said);
+  const searchText = followUp ? `${said} ${recentContext}` : said;
+  const query = [...new Set(words(searchText).filter((w) => w.length > 2 && !stop.has(w)))];
   const ranked = items.map((note, index) => {
     const tokens = new Set(words(note));
     const score = query.reduce((n, word) => n + (tokens.has(word) ? 2 : [...tokens].some((token) => token.startsWith(word) || word.startsWith(token)) ? 1 : 0), 0);
