@@ -243,13 +243,22 @@ def validate_parent_conditions(entries: list[dict], lockfile: Path) -> None:
     if not guarded:
         return
     packages = tomllib.loads(lockfile.read_text(encoding="utf-8"))["package"]
+
+    def dependency_name(dependency: object) -> str | None:
+        if isinstance(dependency, dict):
+            name = dependency.get("name")
+            return name if isinstance(name, str) else None
+        if isinstance(dependency, str):
+            return dependency.split(" ", 1)[0]
+        return None
+
     for entry in guarded:
         if "only_parents" in entry:
             actual = {
                 (package["name"], package.get("version"))
                 for package in packages
                 if any(
-                    d.get("name") == entry["package"]
+                    dependency_name(d) == entry["package"]
                     for d in package.get("dependencies", [])
                 )
             }
