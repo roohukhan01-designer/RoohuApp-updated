@@ -76,7 +76,6 @@ def test_read_only_tools_do_not_block_action_completion():
     assert run.completion_allowed
 
 
-
 def test_saved_but_unsent_draft_is_pending():
     run = TaskExecution("send the email")
     run.record(

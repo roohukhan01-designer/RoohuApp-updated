@@ -467,9 +467,7 @@ def test_eventsource_exception_is_guarded_to_rig_core_and_exact_patch(tmp_path):
         'source="' + source + '"\n'
     )
     gate.validate_parent_conditions(policy, path)
-    path.write_text(
-        path.read_text().replace('version="0.31.0"', 'version="0.32.0"')
-    )
+    path.write_text(path.read_text().replace('version="0.31.0"', 'version="0.32.0"'))
     with pytest.raises(gate.AuditError, match="parent conditions"):
         gate.validate_parent_conditions(policy, path)
 
@@ -484,8 +482,7 @@ def test_repository_rust_sse_patch_is_exact_reviewed_commit():
     matches = [
         package
         for package in locked
-        if package["name"] == "eventsource-stream"
-        and package["version"] == "0.2.3"
+        if package["name"] == "eventsource-stream" and package["version"] == "0.2.3"
     ]
     assert len(matches) == 1
     assert matches[0]["source"] == source
