@@ -85,18 +85,19 @@ class PilotService : AccessibilityService() {
         stopped = why
         answers.offer(false)
         hangUp()
+        BrainPlugin.active?.stopPilot()
     }
 
     private fun hangUp() = calls.toList().forEach { c -> Thread { c.disconnect() }.start() }
 
     /** Does the request, off the main thread. Returns what to tell the user. */
-    fun fly(request: String, routes: List<PilotRoute>): String {
+    fun fly(request: String, routes: List<PilotRoute>, local: Boolean = false): String {
         synchronized(this) {
             if (running) return "I'm already driving. Press STOP first."
             running = true
             stopped = ""
         }
-        val said = try { drive(request, routes.toMutableList()) } catch (e: Stopped) { e.message!! } catch (_: Exception) { "Pilot hit a problem, so I stopped." }
+        val said = try { drive(request, routes.toMutableList(), local) } catch (e: Stopped) { e.message!! } catch (e: Exception) { e.message?.takeIf { it.isNotBlank() } ?: "Pilot hit a problem, so I stopped." }
         running = false
         show(said, null)
         main.postDelayed({ if (!running) hide() }, 8000)
@@ -116,7 +117,7 @@ class PilotService : AccessibilityService() {
             ?: throw Stopped("Screen capture is blocked or unavailable. Unlock the phone and close protected screens.")
     }
 
-    private fun drive(request: String, routes: MutableList<PilotRoute>): String {
+    private fun drive(request: String, routes: MutableList<PilotRoute>, local: Boolean): String {
         val did = ArrayList<String>()
         var last = ""
         var same = 0
@@ -138,7 +139,7 @@ class PilotService : AccessibilityService() {
             show("Reading screen (shared with your AI)", listOf("STOP"))
             val picture = screenshotBase64(screen)
             show("Thinking", listOf("STOP"))
-            val reply = ask(routes, "Request: $request\n\nDone so far:\n${did.takeLast(12).joinToString("\n").ifEmpty { "(nothing yet)" }}\n\nScreen now:\n${screen.text}", picture)
+            val reply = ask(routes, "Request: $request\n\nDone so far:\n${did.takeLast(12).joinToString("\n").ifEmpty { "(nothing yet)" }}\n\nScreen now:\n${screen.text}", picture, local)
             if (BuildConfig.DEBUG) android.util.Log.d("UltronPilot", "SCREEN\n${screen.text}\nREPLY\n$reply") // never in a release: screens hold personal text
             var acted = false
             for (line in PilotRules.commands(reply)) {
@@ -460,7 +461,12 @@ class PilotService : AccessibilityService() {
     }
 
     // --------------------------------------------------------------- asking
-    private fun ask(routes: MutableList<PilotRoute>, user: String, image: String?): String {
+    private fun ask(routes: MutableList<PilotRoute>, user: String, image: String?, local: Boolean): String {
+        if (local) {
+            check()
+            val brain = BrainPlugin.active ?: throw Stopped("The offline Gemma engine is not ready.")
+            return brain.answerPilot(PilotRules.PROMPT, user, image)
+        }
         refused = 0
         val said = PilotRules.quickest(routes, 6_000, { check(); SystemClock.sleep(2_000) }) { r ->
             check()
