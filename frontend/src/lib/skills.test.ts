@@ -62,6 +62,20 @@ it('uses recent conversation context to resolve short memory follow-ups', () => 
   expect(followUp).not.toContain('Omar');
 });
 
+it('ranks direct memory matches above weak overlap and keeps follow-ups focused', () => {
+  memoryCommand('remember my sister is called Asha');
+  memoryCommand('remember my brother is called Omar');
+  memoryCommand('remember I prefer short answers');
+  memoryCommand('remember my car is parked on level 3');
+  const sister = memoryNote("What's my sister's name?");
+  expect(sister).toContain('Asha');
+  expect(sister).not.toContain('Omar');
+  expect(sister).not.toContain('short answers');
+  const followUp = memoryNote('And what about her?', 'We were talking about my sister Asha.');
+  expect(followUp).toContain('Asha');
+  expect(followUp).not.toContain('Omar');
+});
+
 it('labels saved personal notes and keeps phone-action limits clear', () => {
   memoryCommand('My name is Roohu.');
   memoryCommand('I prefer short answers.');
