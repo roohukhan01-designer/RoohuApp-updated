@@ -3,7 +3,6 @@
 from ultron.server.task_execution import TaskExecution
 
 
-
 def test_steps_are_recorded_in_execution_order():
     run = TaskExecution("open a page and save a file")
     first = run.record("desktop_click", {"name": "Open"}, "Clicked Open.")
