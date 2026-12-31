@@ -89,8 +89,15 @@ class VaultArgs {
  */
 @TauriPlugin
 class BrainPlugin(private val activity: Activity) : Plugin(activity) {
+    companion object {
+        @Volatile var active: BrainPlugin? = null
+    }
+
+    init { active = this }
+
     private val work = Executors.newCachedThreadPool()
     @Volatile private var stopNow: () -> Unit = {}
+    @Volatile private var pilotStopNow: () -> Unit = {}
 
     private fun text(channel: Channel, text: String) = channel.send(JSObject().apply { put("text", text) })
     /** Sent through the channel, not as the command's result: that one may overtake the last words. */
@@ -248,6 +255,68 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
             }
         }
     }
+
+    /** Local-only Pilot inference. The phone screenshot never leaves LiteRT-LM. */
+    fun answerPilot(system: String, user: String, image: String?): String {
+        if (selectedModel != "gemma4")
+            throw IllegalStateException("Offline Pilot needs Gemma 4 E2B; Gemma 3 1B is text-only.")
+        if (!model.exists()) throw IllegalStateException("Download Gemma 4 E2B first.")
+
+        var stopped = false
+        var spoke = false
+        val output = StringBuilder()
+        pilotStopNow = { stopped = true }
+
+        fun reply() = synchronized(lock) {
+            val chat = ConversationConfig(
+                systemInstruction = Contents.of(system),
+                samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = 0.2),
+            )
+            engine().createConversation(chat).use { conversation ->
+                pilotStopNow = { stopped = true; conversation.cancelProcess() }
+                if (stopped) throw InterruptedException()
+                val ask = buildList {
+                    if (!image.isNullOrBlank()) {
+                        add(Content.ImageBytes(Base64.decode(image, Base64.DEFAULT)))
+                    }
+                    add(Content.Text(user))
+                }
+                if (onGpu) strike()
+                runBlocking {
+                    conversation.sendMessageAsync(Contents.of(ask)).collect {
+                        if (!spoke && onGpu) clearStrikes()
+                        spoke = true
+                        output.append(it.toString())
+                    }
+                }
+                pilotStopNow = {}
+            }
+        }
+
+        try {
+            try {
+                reply()
+            } catch (e: Throwable) {
+                if (stopped || spoke || !onGpu) throw e
+                Log.w("Roohu", "Gemma Pilot on graphics chip", e)
+                synchronized(lock) { noGpu(); engine?.close(); engine = null }
+                reply()
+            }
+            val result = output.toString()
+                .replace(Regex("(?s)<think>.*?</think>"), "")
+                .trim()
+            if (result.isEmpty()) throw IllegalStateException("Gemma returned no Pilot commands.")
+            return result
+        } catch (e: Throwable) {
+            engineStatus = "failed"
+            engineError = "${e.javaClass.simpleName}: ${e.message ?: "Pilot inference failed"}".take(240)
+            throw e
+        } finally {
+            pilotStopNow = {}
+        }
+    }
+
+    fun stopPilot() = pilotStopNow()
 
     @Command
     fun gemmaget(invoke: Invoke) {
