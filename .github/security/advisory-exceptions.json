@@ -80,7 +80,7 @@
       ],
       "reason": "No fixed crates.io release exists yet. The lockfile is pinned to upstream PR #10 commit 665393df, which fixes the UTF-8 BOM byte offset by slicing with the full BOM byte length. This removes the reported panic for BOM-prefixed SSE streams. The exception is restricted to this exact git revision and rig-core 0.31.0; remove it when upstream publishes a patched release.",
       "upstream": "https://github.com/jpopesculian/eventsource-stream/pull/10",
-      "expires": "2027-02-15"
+      "expires": "2027-02-14"
     }
   ]
 }
