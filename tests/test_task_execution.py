@@ -70,3 +70,23 @@ def test_read_only_tools_do_not_block_action_completion():
     run.record("open_app", {"name": "Browser"}, "Opened successfully.")
     assert len(run.steps) == 1
     assert run.completion_allowed
+
+
+
+def test_saved_but_unsent_draft_is_pending():
+    run = TaskExecution("send the email")
+    run.record(
+        "draft_email",
+        {},
+        "Draft saved but NOT sent; waiting for confirmation.",
+    )
+    assert run.steps[0].status == "pending"
+    assert not run.completion_allowed
+
+
+def test_setting_and_media_success_messages_are_verified():
+    run = TaskExecution("set volume and resume playback")
+    run.record("set_volume", {"level": 40}, "Volume set to 40.")
+    run.record("media_control", {"action": "resume"}, "Playback resumed.")
+    assert [step.status for step in run.steps] == ["verified", "verified"]
+    assert run.completion_allowed
