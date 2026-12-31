@@ -39,6 +39,20 @@ class PilotPlugin(private val activity: Activity) : Plugin(activity) {
 
     /** Android's own Accessibility page: only the user can switch Pilot on there. */
     @Command
+    fun captureScreen(invoke: Invoke) {
+        val service = PilotService.on
+            ?: return invoke.reject("Turn on Roohu under Android Settings > Accessibility first.")
+        work.execute {
+            try {
+                val image = service.captureForGemma()
+                invoke.resolve(JSObject().put("image", image))
+            } catch (e: Exception) {
+                invoke.reject(e.message ?: "Screen capture is unavailable.")
+            }
+        }
+    }
+
+    @Command
     fun allow(invoke: Invoke) {
         activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         invoke.resolve()
