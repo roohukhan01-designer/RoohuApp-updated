@@ -51,6 +51,6 @@ url = "2"
 rig-core = "0.31"
 schemars = "1"
 
-# Pin upstream PR #10's BOM byte-length fix until eventsource-stream publishes a release.
+# Pin PR #10's verified BOM byte-length fix by immutable revision until a release exists.
 [patch.crates-io]
 eventsource-stream = { git = "https://github.com/jpopesculian/eventsource-stream", rev = "665393df292ced43b7932b67d54c79a68bebe301" }
