@@ -459,7 +459,7 @@ def test_eventsource_exception_is_guarded_to_rig_core_and_exact_patch(tmp_path):
     path = tmp_path / "Cargo.lock"
     path.write_text(
         '[[package]]\nname="rig-core"\nversion="0.31.0"\n'
-        'dependencies=[{name="eventsource-stream", version="0.2.3"}]\n'
+        'dependencies=["eventsource-stream"]\n'
         '[[package]]\nname="eventsource-stream"\nversion="0.2.3"\n'
         'source="' + source + '"\n'
     )
