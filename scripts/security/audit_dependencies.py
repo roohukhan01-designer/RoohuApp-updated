@@ -34,6 +34,11 @@ REVIEWED_CARGO_GIT_SOURCES = {
         "?rev=f88a7fdae2e6467803a5ac7fd5cc58f066b4eb58"
         "#f88a7fdae2e6467803a5ac7fd5cc58f066b4eb58"
     ),
+    ("eventsource-stream", "0.2.3"): (
+        "git+https://github.com/jpopesculian/eventsource-stream"
+        "?rev=665393df292ced43b7932b67d54c79a68bebe301"
+        "#665393df292ced43b7932b67d54c79a68bebe301"
+    ),
 }
 
 
@@ -66,6 +71,7 @@ def read_policy(path: Path, today: dt.date | None = None) -> list[dict]:
             "upstream",
             "expires",
             "only_parents",
+            "only_source",
         }:
             raise AuditError("Unrecognized exception policy field")
         scope, name, version = (
@@ -78,9 +84,18 @@ def read_policy(path: Path, today: dt.date | None = None) -> list[dict]:
             r"[0-9][A-Za-z0-9.+_-]*", version
         ):
             raise AuditError("Exception versions must be exact")
+        source = entry.get("only_source")
+        if source is not None and (
+            scope != "rust/Cargo.lock"
+            or not isinstance(source, str)
+            or not source.startswith("git+https://")
+            or "?rev=" not in source
+            or "#" not in source
+        ):
+            raise AuditError("Exception source conditions must pin an exact Rust git revision")
         parents = entry.get("only_parents")
         if parents is not None and (
-            scope != "uv.lock"
+            scope not in {"uv.lock", "rust/Cargo.lock"}
             or not isinstance(parents, dict)
             or not parents
             or not all(
@@ -92,7 +107,7 @@ def read_policy(path: Path, today: dt.date | None = None) -> list[dict]:
             )
         ):
             raise AuditError(
-                "Exception parent conditions must use exact Python versions"
+                "Exception parent conditions must use exact package versions"
             )
         if (
             not isinstance(ids, list)
@@ -222,21 +237,37 @@ def request_osv(queries: list[dict]) -> dict:
 
 
 def validate_parent_conditions(entries: list[dict], lockfile: Path) -> None:
-    guarded = [e for e in entries if "only_parents" in e]
+    guarded = [
+        e for e in entries if "only_parents" in e or "only_source" in e
+    ]
     if not guarded:
         return
     packages = tomllib.loads(lockfile.read_text(encoding="utf-8"))["package"]
     for entry in guarded:
-        actual = {
-            (package["name"], package.get("version"))
-            for package in packages
-            if any(
-                d.get("name") == entry["package"]
-                for d in package.get("dependencies", [])
-            )
-        }
-        if actual != set(entry["only_parents"].items()):
-            raise AuditError(f"Exception parent conditions changed: {entry['package']}")
+        if "only_parents" in entry:
+            actual = {
+                (package["name"], package.get("version"))
+                for package in packages
+                if any(
+                    d.get("name") == entry["package"]
+                    for d in package.get("dependencies", [])
+                )
+            }
+            if actual != set(entry["only_parents"].items()):
+                raise AuditError(
+                    f"Exception parent conditions changed: {entry['package']}"
+                )
+        if "only_source" in entry:
+            actual_sources = {
+                package.get("source")
+                for package in packages
+                if package.get("name") == entry["package"]
+                and package.get("version") == entry["version"]
+            }
+            if actual_sources != {entry["only_source"]}:
+                raise AuditError(
+                    f"Exception source condition changed: {entry['package']}"
+                )
 
 
 def python_findings(packages: list[dict], query=request_osv) -> list[dict]:
@@ -316,7 +347,7 @@ def cargo_config(entries: list[dict]) -> str:
         "ignore = [" + ",\n".join(ignores) + "]\n\n"
         '[sources]\nunknown-registry = "deny"\nunknown-git = "deny"\n'
         'required-git-spec = "rev"\n'
-        'allow-git = ["https://github.com/tauri-apps/plugins-workspace"]\n'
+        'allow-git = ["https://github.com/tauri-apps/plugins-workspace",\n'        '  "https://github.com/jpopesculian/eventsource-stream"]\n'
     )
 
 
