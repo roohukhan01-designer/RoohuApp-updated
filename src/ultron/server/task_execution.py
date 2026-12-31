@@ -12,7 +12,8 @@ from typing import Any
 
 
 _PENDING = re.compile(
-    r"prepared but not done|must confirm|await(?:ing)? (?:user )?approval|pending confirmation",
+    r"prepared but not done|draft saved but not sent|not sent|not posted|must confirm|"
+    r"await(?:ing)? (?:user )?approval|pending confirmation",
     re.I,
 )
 _FAILED = re.compile(
@@ -80,7 +81,9 @@ _READ_ONLY_TOOLS = {
 }
 _VERIFIED = re.compile(
     r"\b(?:verified|opened|saved|sent|created|deleted|updated|downloaded|installed|"
-    r"clicked|typed|pressed|played|paused|moved|closed|launched)\b"
+    r"clicked|typed|pressed|played|paused|resumed|moved|closed|launched|locked|cancelled|"
+    r"canceled|enabled|disabled|restarted)\b|"
+    r"\bset (?:to|for|at|on|off)\b|\bturned (?:on|off)\b"
     r"|; the page changed",
     re.I,
 )
