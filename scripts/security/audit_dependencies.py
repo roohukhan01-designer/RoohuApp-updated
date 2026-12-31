@@ -347,7 +347,10 @@ def cargo_config(entries: list[dict]) -> str:
         "ignore = [" + ",\n".join(ignores) + "]\n\n"
         '[sources]\nunknown-registry = "deny"\nunknown-git = "deny"\n'
         'required-git-spec = "rev"\n'
-        'allow-git = ["https://github.com/tauri-apps/plugins-workspace",\n'        '  "https://github.com/jpopesculian/eventsource-stream"]\n'
+        'allow-git = [\n'
+        '  "https://github.com/tauri-apps/plugins-workspace",\n'
+        '  "https://github.com/jpopesculian/eventsource-stream"\n'
+        ']\n'
     )
 
 
