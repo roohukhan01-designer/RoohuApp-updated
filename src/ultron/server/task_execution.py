@@ -19,8 +19,9 @@ _PENDING = re.compile(
 _FAILED = re.compile(
     r"\b(?:tool failed|unknown tool|not available|permission denied|owner lock is on|"
     r"access denied|could not|couldn't|unable to|stopped:|failed|failure)\b|"
-    r"\b(?:not|never) (?:opened|saved|sent|created|deleted|updated|downloaded|installed|"
-    r"clicked|typed|pressed|played|paused|moved|closed|launched)\b|\berror\s*:",
+    r"\b(?:not|never) (?:opened|saved|sent|created|deleted|updated|downloaded|"
+    r"installed|clicked|typed|pressed|played|paused|moved|closed|launched)\b|"
+    r"\berror\s*:",
     re.I,
 )
 _NO_CHANGE = re.compile(r"nothing on the page changed|no change detected", re.I)
@@ -81,8 +82,8 @@ _READ_ONLY_TOOLS = {
 }
 _VERIFIED = re.compile(
     r"\b(?:verified|opened|saved|sent|created|deleted|updated|downloaded|installed|"
-    r"clicked|typed|pressed|played|paused|resumed|moved|closed|launched|locked|cancelled|"
-    r"canceled|enabled|disabled|restarted)\b|"
+    r"clicked|typed|pressed|played|paused|resumed|moved|closed|launched|locked|"
+    r"cancelled|canceled|enabled|disabled|restarted)\b|"
     r"\bset (?:to|for|at|on|off)\b|\bturned (?:on|off)\b"
     r"|; the page changed",
     re.I,
@@ -156,7 +157,7 @@ class TaskExecution:
             state = (
                 "At least one step is not verified. Do not say the whole task is "
                 "complete. State what succeeded, what failed or is pending, and what "
-                "remains uncertain. Do not repeat a step that already succeeded; choose "
+                "remains uncertain. Do not repeat a successful step; choose "
                 "a different safe action only when the previous attempt failed."
             )
         return (
