@@ -25,7 +25,7 @@ import { answer, cloudNames, forgetPcKeys, gemmaCanAnswer, gemmaState, pcKeys, r
 import { hydrateVault } from '../lib/vault';
 import { parseCommand, runCommand } from '../lib/commands';
 import { routineCommand } from '../lib/routines';
-import { fly, allowPilot, pilotRoutes, pilotState, isPhoneActionRequest } from '../lib/pilot';
+import { fly, allowPilot, pilotRoutes, pilotState, isPhoneActionRequest, isScreenQuestion, captureScreen } from '../lib/pilot';
 import { facts, HANDS_NOTE, memoryCommand, memoryNote } from '../lib/skills';
 import { PhoneVision } from '../components/PhoneVision';
 import { IN_APP, VisionMode, visionFrame } from '../components/VisionMode';
@@ -1120,7 +1120,41 @@ export function UltronPage() {
         });
       };
 
+      const offlineModel = isSynced() ? null : await gemmaState();
       let image = (visionRef.current && visionFrame.grab()) || null; // what the camera sees now
+      const screenQuestion = onPhone() && !isSynced() && isScreenQuestion(text);
+      if (screenQuestion) {
+        // Screen inspection is local-only: never send a phone screenshot to a cloud route.
+        if (!offlineModel || !gemmaCanAnswer(offlineModel, 'screen')) {
+          const blind = offlineModel?.model === 'gemma3-1b'
+            ? 'Offline screen understanding needs Gemma 4 E2B. Gemma 3 1B is text-only. I will not send your screen to cloud AI.'
+            : 'Download and load Gemma 4 E2B for offline screen understanding. I will not send your screen to cloud AI.';
+          historyRef.current.push({ role: 'assistant', content: blind });
+          void logTurn(text, blind);
+          say({ role: 'ultron', text: blind });
+          go('speaking');
+          await playBrowser(blind, runId);
+          if (runId !== runIdRef.current) return;
+          abortRef.current = null;
+          return resume();
+        }
+        try {
+          image = await captureScreen();
+        } catch (e) {
+          const reason = typeof e === 'string' ? e : (e as Error)?.message || '';
+          const blind = /accessibility/i.test(reason)
+            ? reason
+            : 'I could not capture this screen. Unlock your phone and close protected or password screens.';
+          historyRef.current.push({ role: 'assistant', content: blind });
+          void logTurn(text, blind);
+          say({ role: 'ultron', text: blind });
+          go('speaking');
+          await playBrowser(blind, runId);
+          if (runId !== runIdRef.current) return;
+          abortRef.current = null;
+          return resume();
+        }
+      }
       // A phone's camera takes a moment to start: wait for it rather than answer without looking.
       for (let i = 0; i < 50 && !image && onPhone() && visionRef.current; i++) {
         await new Promise((r) => setTimeout(r, 200));
@@ -1153,13 +1187,15 @@ export function UltronPage() {
               ['/v1/chat/completions', { ...body, model: LOCAL_MODEL }, authHeaders()],
             ];
 
-      const offlineModel = isSynced() ? null : await gemmaState();
       // Gemma 3 1B is text-only. Never route an image to it: Gemma 4 E2B is
       // the only bundled phone model that can accept image input.
       const localGemmaReady = offlineModel ? gemmaCanAnswer(offlineModel, image) : false;
-      const alone = isSynced()
+      const availableAlone = isSynced()
         ? []
         : phoneRoutes(loadLink(), pcKeys(), messages, image, localGemmaReady, { temperature: body.temperature, max_tokens: body.max_tokens });
+      const alone = screenQuestion
+        ? availableAlone.filter((route) => route.name === 'Gemma')
+        : availableAlone;
       if (runId !== runIdRef.current) return;
       if (!isSynced() && !alone.length) {
         historyRef.current.pop();
@@ -1292,7 +1328,7 @@ export function UltronPage() {
           reasons.push(why(route.name, e));
         }
       }
-      if (image && reasons.length && !loadLink().google) reasons.push('A free Google key helps with photos: Settings, AI and keys.');
+      if (image && reasons.length && !loadLink().google && !screenQuestion) reasons.push('A free Google key helps with photos: Settings, AI and keys.');
       if (alone.length && !full)
         setLog((l) => [...l.slice(0, -1), { role: 'system', text: [...new Set(reasons)].join(' ') }, l[l.length - 1]]);
       if (!full && runId === runIdRef.current) {
