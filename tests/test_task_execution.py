@@ -15,7 +15,11 @@ def test_steps_are_recorded_in_execution_order():
 
 def test_explicit_success_evidence_allows_completion():
     run = TaskExecution("save the document")
-    run.record("desktop_click", {"name": "Save"}, "The document was saved successfully.")
+    run.record(
+        "desktop_click",
+        {"name": "Save"},
+        "The document was saved successfully.",
+    )
     assert run.completion_allowed
     assert not run.needs_attention
 
