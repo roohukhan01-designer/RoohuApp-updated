@@ -451,7 +451,10 @@ def test_eventsource_exception_is_guarded_to_rig_core_and_exact_patch(tmp_path):
         "only_parents": {"rig-core": "0.31.0"},
         "only_source": source,
         "advisories": ["RUSTSEC-2026-0733"],
-        "reason": "The exact upstream pull request fixes the byte offset and prevents the panic.",
+        "reason": (
+            "The exact upstream pull request fixes the byte offset and prevents "
+            "the panic."
+        ),
         "upstream": "https://github.com/jpopesculian/eventsource-stream/pull/10",
         "expires": "2027-02-14",
     }
