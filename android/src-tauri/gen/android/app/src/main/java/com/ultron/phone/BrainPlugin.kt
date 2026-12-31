@@ -91,6 +91,37 @@ class VaultArgs {
 class BrainPlugin(private val activity: Activity) : Plugin(activity) {
     companion object {
         @Volatile var active: BrainPlugin? = null
+
+        private val CLOUDS = setOf("integrate.api.nvidia.com", "api.anthropic.com", "api.z.ai", "openrouter.ai", "generativelanguage.googleapis.com", "api.openai.com")
+        private val PAGES = mapOf(
+            "openrouter" to "https://openrouter.ai/settings/keys",
+            "nvidia" to "https://build.nvidia.com/settings/api-keys",
+            "google" to "https://aistudio.google.com/apikey",
+            "claude" to "https://platform.claude.com/settings/keys",
+            "openai" to "https://platform.openai.com/api-keys",
+            "star" to "https://github.com/roohukhan01-designer/RoohuApp-updated",
+            "problem" to "https://github.com/roohukhan01-designer/RoohuApp-updated/issues/new",
+            "releases" to "https://github.com/roohukhan01-designer/RoohuApp-updated/releases",
+            "privacy" to "https://github.com/roohukhan01-designer/RoohuApp-updated#privacy",
+            "credits" to "https://github.com/roohukhan01-designer/RoohuApp-updated/blob/main/android/CREDITS.md",
+        )
+        private const val GEMMA4_URL = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/c6a1202a829ddd234650c1adaebfa7215c935c8b/gemma-4-E2B-it.litertlm"
+        private const val GEMMA4_SIZE = 2_481_831_936L
+        private const val GEMMA4_SHA256 = "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415"
+        private const val GEMMA3_URL = "https://huggingface.co/zendevvv/odoko-gemma3-1b/resolve/e99e6e5/Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm"
+        private const val GEMMA3_SIZE = 584_417_280L
+        private const val GEMMA3_SHA256 = "1325ae366d31950f137c9c357b9fa89448b176d76998180c08ceaca78bba98be"
+        private const val MODEL = "model"
+        private const val ID = "download"
+        private const val FAILED = "failed"
+        private const val DL_STATE = "download_state"
+        private const val DL_BYTES = "download_bytes"
+        private const val DL_TOTAL = "download_total"
+        private const val DL_ERROR = "download_error"
+        private const val GPU_STRIKES = "gpu_strikes"
+        private const val VAULT_ALIAS = "com.ultron.phone.vault"
+        private const val VAULT_IV = "iv"
+        private const val VAULT_CT = "ct"
     }
 
     init { active = this }
@@ -422,7 +453,7 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
                 }
                 prefs.edit().putLong(DL_BYTES, partial.length()).putLong(DL_TOTAL, expectedSize).apply()
                 if (partial.length() == expectedSize) return
-                throw IOException("Download ended early (\${partial.length()} of $expectedSize bytes). Retrying from the saved point.")
+                throw IOException("Download ended early (${partial.length()} of $expectedSize bytes). Retrying from the saved point.")
             } catch (e: Exception) {
                 if (cancelDownload) throw IOException("Download paused.")
                 attempt++
@@ -596,37 +627,4 @@ class BrainPlugin(private val activity: Activity) : Plugin(activity) {
         super.onDestroy()
     }
 
-    private companion object {
-        val CLOUDS = setOf("integrate.api.nvidia.com", "api.anthropic.com", "api.z.ai", "openrouter.ai", "generativelanguage.googleapis.com", "api.openai.com")
-        val PAGES = mapOf(
-            "openrouter" to "https://openrouter.ai/settings/keys",
-            "nvidia" to "https://build.nvidia.com/settings/api-keys",
-            "google" to "https://aistudio.google.com/apikey",
-            "claude" to "https://platform.claude.com/settings/keys",
-            "openai" to "https://platform.openai.com/api-keys",
-            "star" to "https://github.com/roohukhan01-designer/RoohuApp-updated",
-            "problem" to "https://github.com/roohukhan01-designer/RoohuApp-updated/issues/new",
-            "releases" to "https://github.com/roohukhan01-designer/RoohuApp-updated/releases",
-            "privacy" to "https://github.com/roohukhan01-designer/RoohuApp-updated#privacy",
-            "credits" to "https://github.com/roohukhan01-designer/RoohuApp-updated/blob/main/android/CREDITS.md",
-        )
-        // Gemma 4 E2B: text + images. Gemma 3 1B: smaller text-only option.
-        const val GEMMA4_URL = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/c6a1202a829ddd234650c1adaebfa7215c935c8b/gemma-4-E2B-it.litertlm"
-        const val GEMMA4_SIZE = 2_481_831_936L
-        const val GEMMA4_SHA256 = "3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415"
-        const val GEMMA3_URL = "https://huggingface.co/zendevvv/odoko-gemma3-1b/resolve/e99e6e5/Gemma3-1B-IT_multi-prefill-seq_q4_ekv4096.litertlm"
-        const val GEMMA3_SIZE = 584_417_280L
-        const val GEMMA3_SHA256 = "1325ae366d31950f137c9c357b9fa89448b176d76998180c08ceaca78bba98be"
-        const val MODEL = "model"
-        const val ID = "download"
-        const val FAILED = "failed"
-        const val DL_STATE = "download_state"
-        const val DL_BYTES = "download_bytes"
-        const val DL_TOTAL = "download_total"
-        const val DL_ERROR = "download_error"
-        const val GPU_STRIKES = "gpu_strikes"
-        const val VAULT_ALIAS = "com.ultron.phone.vault"
-        const val VAULT_IV = "iv"
-        const val VAULT_CT = "ct"
-    }
 }
