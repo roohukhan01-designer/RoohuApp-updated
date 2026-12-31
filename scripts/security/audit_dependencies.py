@@ -21,7 +21,7 @@ except ImportError:  # Python 3.10 compatibility for local checks.
 MAX_RESPONSE_BYTES = 8 * 1024 * 1024
 LOCKFILES = {"uv.lock", "rust/Cargo.lock", "frontend/src-tauri/Cargo.lock"}
 
-# Exact, signed upstream Tauri commits reviewed for the two desktop plugin patches.
+# Exact upstream commits reviewed for dependency patches.
 # Pin package name, crate version, repository, and commit; never allow arbitrary Git sources.
 REVIEWED_CARGO_GIT_SOURCES = {
     ("tauri-plugin-notification", "2.8.1"): (
