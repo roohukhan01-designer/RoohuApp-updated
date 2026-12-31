@@ -38,14 +38,18 @@ def test_no_change_is_unverified_not_success():
 
 def test_confirmation_is_pending_not_completed():
     run = TaskExecution("send the message")
-    run.record("send_message", {}, "Prepared but NOT done yet; the user must confirm.")
+    run.record(
+        "send_message",
+        {},
+        "Prepared but NOT done yet; the user must confirm.",
+    )
     assert run.steps[0].status == "pending"
     assert not run.completion_allowed
 
 
 def test_generic_tool_reply_is_not_mistaken_for_success():
     run = TaskExecution("finish the task")
-    run.record("some_tool", {}, "ok")
+    run.record("desktop_click", {}, "ok")
     assert run.steps[0].status == "reported"
     assert not run.completion_allowed
 
