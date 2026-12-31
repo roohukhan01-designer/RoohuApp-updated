@@ -54,6 +54,14 @@ it('retrieves only memories relevant to the current question', () => {
   expect(sister).not.toContain('park on level 3');
 });
 
+it('uses recent conversation context to resolve short memory follow-ups', () => {
+  memoryCommand('remember my sister is called Asha');
+  memoryCommand('remember my brother is called Omar');
+  const followUp = memoryNote('What is her name?', 'Tell me about my sister.');
+  expect(followUp).toContain('Asha');
+  expect(followUp).not.toContain('Omar');
+});
+
 it('labels saved personal notes and keeps phone-action limits clear', () => {
   memoryCommand('My name is Roohu.');
   memoryCommand('I prefer short answers.');
