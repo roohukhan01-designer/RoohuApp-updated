@@ -118,3 +118,14 @@ def test_structured_pending_and_no_change_are_not_success():
     run.record("desktop_click", {}, '{"success": true, "changed": false}')
     assert [step.status for step in run.steps] == ["pending", "unverified"]
     assert not run.completion_allowed
+
+
+
+def test_multi_action_batch_is_reduced_to_one_observed_step():
+    from ultron.server.task_execution import next_tool_batch
+
+    calls = [
+        {"id": "1", "function": {"name": "desktop_elements"}},
+        {"id": "2", "function": {"name": "desktop_click"}},
+    ]
+    assert next_tool_batch(calls) == calls[:1]
