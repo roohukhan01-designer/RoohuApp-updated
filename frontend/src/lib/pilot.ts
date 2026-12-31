@@ -6,6 +6,15 @@ import type { PhoneLink } from './phone';
 /** old: Android 10 or earlier. off: not allowed yet in Android's Accessibility settings. */
 export const pilotState = (): Promise<'old' | 'off' | 'ready'> =>
   invoke<{ state: 'old' | 'off' | 'ready' }>('plugin:ultronpilot|state').then((r) => r.state, () => 'old');
+
+export const isScreenQuestion = (text: string): boolean =>
+  /\b(?:what(?:'s| is) (?:on|showing on) (?:my|the)(?: phone)? screen|what do you see on (?:my|the)(?: phone)? screen|look at (?:my|the)(?: phone)? screen|read (?:my|the)(?: phone)? screen|describe (?:my|the)(?: phone)? screen|can you see (?:my|the)(?: phone)? screen)\b/i.test(text);
+
+export async function captureScreen(): Promise<string> {
+  const result = await invoke<{ image?: string }>('plugin:ultronpilot|captureScreen');
+  if (!result.image) throw new Error('Android did not return a screen image.');
+  return result.image;
+}
 export const allowPilot = () => invoke('plugin:ultronpilot|allow').catch(() => undefined);
 
 /** Clear imperative phone actions can use Pilot automatically when its accessibility service is already enabled. */
