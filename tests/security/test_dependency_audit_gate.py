@@ -419,8 +419,8 @@ def test_eventsource_patch_requires_exact_reviewed_upstream_commit(tmp_path):
     path = tmp_path / "Cargo.lock"
     source = gate.REVIEWED_CARGO_GIT_SOURCES[("eventsource-stream", "0.2.3")]
     path.write_text(
-        '[[package]]\\nname="eventsource-stream"\\n'
-        'version="0.2.3"\\nsource="' + source + '"\\n'
+        '[[package]]\nname="eventsource-stream"\n'
+        'version="0.2.3"\nsource="' + source + '"\n'
     )
     assert gate.lock_packages(path, "rust/Cargo.lock") == [
         {"name": "eventsource-stream", "version": "0.2.3"}
@@ -433,8 +433,8 @@ def test_eventsource_patch_requires_exact_reviewed_upstream_commit(tmp_path):
     gate.validate_parent_conditions([entry], path)
     moved = source.replace("665393df", "00000000")
     path.write_text(
-        '[[package]]\\nname="eventsource-stream"\\n'
-        'version="0.2.3"\\nsource="' + moved + '"\\n'
+        '[[package]]\nname="eventsource-stream"\n'
+        'version="0.2.3"\nsource="' + moved + '"\n'
     )
     with pytest.raises(gate.AuditError, match="source condition"):
         gate.validate_parent_conditions([entry], path)
@@ -458,10 +458,10 @@ def test_eventsource_exception_is_guarded_to_rig_core_and_exact_patch(tmp_path):
     policy = gate.read_policy(policy_file(tmp_path, [entry]), TODAY)
     path = tmp_path / "Cargo.lock"
     path.write_text(
-        '[[package]]\\nname="rig-core"\\nversion="0.31.0"\\n'
-        'dependencies=[{name="eventsource-stream", version="0.2.3"}]\\n'
-        '[[package]]\\nname="eventsource-stream"\\nversion="0.2.3"\\n'
-        'source="' + source + '"\\n'
+        '[[package]]\nname="rig-core"\nversion="0.31.0"\n'
+        'dependencies=[{name="eventsource-stream", version="0.2.3"}]\n'
+        '[[package]]\nname="eventsource-stream"\nversion="0.2.3"\n'
+        'source="' + source + '"\n'
     )
     gate.validate_parent_conditions(policy, path)
     path.write_text(
