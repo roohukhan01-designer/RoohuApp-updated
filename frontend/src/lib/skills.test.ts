@@ -65,7 +65,7 @@ it('uses recent conversation context to resolve short memory follow-ups', () => 
 it('labels saved personal notes and keeps phone-action limits clear', () => {
   memoryCommand('My name is Roohu.');
   memoryCommand('I prefer short answers.');
-  expect(memoryNote()).toContain('Saved user notes');
+  expect(memoryNote()).toContain('Relevant saved user notes');
   expect(memoryNote()).toContain('My name is Roohu');
   expect(HANDS_NOTE).toContain('Never guess an app');
   expect(HANDS_NOTE).toContain('Pilot succeeded');
