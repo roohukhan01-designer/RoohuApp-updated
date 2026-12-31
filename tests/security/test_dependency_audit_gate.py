@@ -471,18 +471,29 @@ def test_eventsource_exception_is_guarded_to_rig_core_and_exact_patch(tmp_path):
         gate.validate_parent_conditions(policy, path)
 
 
-def test_repository_rust_sse_exception_matches_only_patched_lock_entry():
+def test_repository_rust_sse_patch_is_exact_reviewed_commit():
     root = Path(__file__).resolve().parents[2]
     lockfile = root / "rust/Cargo.lock"
-    policy = gate.read_policy(root / ".github/security/advisory-exceptions.json")
-    entry = next(
-        item
-        for item in policy
-        if item["lockfile"] == "rust/Cargo.lock"
-        and item["package"] == "eventsource-stream"
-    )
     packages = gate.lock_packages(lockfile, "rust/Cargo.lock")
-    assert gate.scoped_exceptions([entry], packages, "rust/Cargo.lock") == [entry]
-    gate.validate_parent_conditions([entry], lockfile)
-    config = gate.tomllib.loads(gate.cargo_config([entry]))
-    assert config["advisories"]["ignore"][0]["id"] == "RUSTSEC-2026-0733"
+    assert {"name": "eventsource-stream", "version": "0.2.3"} in packages
+    source = gate.REVIEWED_CARGO_GIT_SOURCES[("eventsource-stream", "0.2.3")]
+    locked = gate.tomllib.loads(lockfile.read_text())["package"]
+    matches = [
+        package
+        for package in locked
+        if package["name"] == "eventsource-stream"
+        and package["version"] == "0.2.3"
+    ]
+    assert len(matches) == 1
+    assert matches[0]["source"] == source
+    gate.validate_parent_conditions(
+        [
+            {
+                "package": "eventsource-stream",
+                "version": "0.2.3",
+                "only_parents": {"rig-core": "0.31.0"},
+                "only_source": source,
+            }
+        ],
+        lockfile,
+    )
