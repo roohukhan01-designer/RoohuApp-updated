@@ -86,6 +86,7 @@ it.each([
 
 it('captures the screen only through the explicit accessibility command', async () => {
   native.calls.length = 0;
+  native.fail = false;
   expect(await captureScreen()).toBe('jpeg-base64');
   expect(native.calls[0]?.[0]).toBe('plugin:ultronpilot|captureScreen');
 });
