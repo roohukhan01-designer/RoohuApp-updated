@@ -41,6 +41,19 @@ it('learns clear personal introductions and preferences', () => {
   expect(memoryCommand('do you like short answers?')).toBeNull();
 });
 
+it('retrieves only memories relevant to the current question', () => {
+  memoryCommand('remember I park on level 3');
+  memoryCommand('remember my sister is called Asha');
+  memoryCommand('remember I prefer short answers');
+  const parking = memoryNote('Where did I park my car?');
+  expect(parking).toContain('park on level 3');
+  expect(parking).not.toContain('Asha');
+  expect(parking).not.toContain('short answers');
+  const sister = memoryNote('What is my sister called?');
+  expect(sister).toContain('Asha');
+  expect(sister).not.toContain('park on level 3');
+});
+
 it('labels saved personal notes and keeps phone-action limits clear', () => {
   memoryCommand('My name is Roohu.');
   memoryCommand('I prefer short answers.');
