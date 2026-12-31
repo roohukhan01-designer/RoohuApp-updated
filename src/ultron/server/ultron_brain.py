@@ -35,7 +35,7 @@ from ultron import languages
 from ultron.engine.openai_compat_engines import normalize_openai_base_url
 from ultron.first_run import has_model, ollama_host, ollama_models
 from ultron.server.cloud_router import _int_env
-from ultron.server.task_execution import TaskExecution
+from ultron.server.task_execution import TaskExecution, next_tool_batch
 from ultron.server.ultron_safety import log_action, recent_actions, redact
 
 logger = logging.getLogger(__name__)
@@ -2266,7 +2266,7 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
         # Run one tool, feed its real result back to the model, then re-plan.
         # This prevents stale clicks/arguments when an earlier step changes the UI.
         if len(calls) > 1:
-            calls = calls[:1]
+            calls = next_tool_batch(calls)
         if not calls:
             text = content.strip()
             if unverified and not checked:
