@@ -42,8 +42,11 @@ class TaskExecution:
     request: str
     steps: list[TaskStep] = field(default_factory=list)
 
-    def record(self, tool: str, arguments: dict[str, Any], result: str) -> TaskStep:
-        """Record one sequential tool step without treating an attempt as success."""
+    def record(self, tool: str, arguments: dict[str, Any], result: str) -> TaskStep | None:
+        """Record state-changing tools; read-only lookups do not gate task completion."""
+        name = str(tool).lower()
+        if not name.startswith(_MUTATING_PREFIXES):
+            return None
         text = str(result or "")
         if _PENDING.search(text):
             status = "pending"
