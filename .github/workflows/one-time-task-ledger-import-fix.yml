@@ -1,0 +1,37 @@
+name: One-time task ledger import fix
+
+on:
+  push:
+    branches: [roohu/brand-identity]
+    paths:
+      - src/ultron/server/task_execution.py
+      - .github/workflows/one-time-task-ledger-import-fix.yml
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: true
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        run: python -m pip install --upgrade uv
+      - name: Let Ruff apply its exact import ordering
+        run: uv tool run --from ruff==0.17.5 ruff check --fix src/ultron/server/task_execution.py
+      - name: Commit the formatter result if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/ultron/server/task_execution.py
+          if git diff --cached --quiet; then
+            echo "Ruff found no import changes."
+          else
+            git commit -m "style(agent): apply Ruff import ordering"
+            git push origin HEAD:roohu/brand-identity
+          fi
