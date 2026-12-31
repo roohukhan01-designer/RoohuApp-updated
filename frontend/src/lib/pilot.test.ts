@@ -11,7 +11,7 @@ vi.mock('@tauri-apps/api/core', () => ({
 }));
 
 import { loadLink } from './phone';
-import { fly, pilotRoutes, isPhoneActionRequest } from './pilot';
+import { fly, pilotRoutes, isPhoneActionRequest, isScreenQuestion } from './pilot';
 
 const NV = `nvapi-${'a'.repeat(40)}`;
 const link = { ...loadLink(), nvidia: NV, gemmaFirst: true };
@@ -58,4 +58,26 @@ it('recognizes direct phone actions but not how-to questions', () => {
   expect(isPhoneActionRequest('How do I open Instagram?')).toBe(false);
   expect(isPhoneActionRequest('What is Spotify?')).toBe(false);
   expect(isPhoneActionRequest('Start a new chat')).toBe(false);
+});
+
+
+it.each([
+  'What is on my screen?',
+  "What's showing on my phone screen?",
+  'Look at my screen and tell me what you see.',
+  'Read my phone screen.',
+  'Describe the screen.',
+  'Can you see my screen?',
+])('recognizes explicit screen-inspection request: %s', (text) => {
+  expect(isScreenQuestion(text)).toBe(true);
+});
+
+it.each([
+  'What is on television?',
+  'Look at my camera.',
+  'Open my settings.',
+  'Read this article.',
+  'What do you see in the picture?',
+])('does not capture the screen for unrelated request: %s', (text) => {
+  expect(isScreenQuestion(text)).toBe(false);
 });
