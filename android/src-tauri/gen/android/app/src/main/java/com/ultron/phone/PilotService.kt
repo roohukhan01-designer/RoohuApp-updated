@@ -103,6 +103,19 @@ class PilotService : AccessibilityService() {
         return said
     }
 
+    /** Capture the current screen only after an explicit user request; never save it to disk. */
+    fun captureForGemma(): String {
+        synchronized(this) {
+            if (running) throw Stopped("Pilot is busy. Press STOP before asking me to inspect the screen.")
+            stopped = ""
+        }
+        check()
+        val screen = read()
+        if (screen.pkg.isBlank()) throw Stopped("I couldn't identify the current app.")
+        return screenshotBase64(screen)
+            ?: throw Stopped("Screen capture is blocked or unavailable. Unlock the phone and close protected screens.")
+    }
+
     private fun drive(request: String, routes: MutableList<PilotRoute>): String {
         val did = ArrayList<String>()
         var last = ""
