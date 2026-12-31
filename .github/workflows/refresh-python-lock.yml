@@ -38,5 +38,5 @@ jobs:
             echo "uv.lock already contains the patched Python dependency graph."
           else
             git commit -m "chore(security): refresh Python lockfile"
-            git push origin "HEAD:\${GITHUB_REF_NAME}"
+            git push origin "HEAD:roohu/brand-identity"
           fi
