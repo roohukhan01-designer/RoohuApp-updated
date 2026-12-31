@@ -6,10 +6,9 @@ Only explicit success evidence from a tool may mark a step verified.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import re
+from dataclasses import dataclass, field
 from typing import Any
-
 
 _PENDING = re.compile(
     r"prepared but not done|draft saved but not sent|not sent|not posted|must confirm|"
