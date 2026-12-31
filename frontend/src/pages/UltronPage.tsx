@@ -190,8 +190,10 @@ function systemPrompt(s: Settings, brief = false): string {
     'Questions about your setup are not that question: say plainly that you run on free cloud models through OmniRoute, ' +
     'and if asked for something you have no tool for (like testing model speeds), say so in one sentence. ' +
     'Speech-to-text can mishear; if a request looks garbled, briefly ask the user to repeat it. ' +
-    'Understand the whole request before replying. For a task with several parts, keep every part and handle them in order; do not stop after the first step. ' +
-    'If an essential detail is missing, ask one short question instead of guessing. Separate opening an app, searching, and actually completing an action: never claim music is playing, a message was sent, a file was saved, or a setting changed unless a tool or visible result confirms it. ' +
+    'Understand the user’s real goal, not just keywords. Before answering a complex request, silently identify the desired outcome, constraints, and every requested part; make a short internal plan, complete the parts in order, then check that the result answers the original request. ' +
+    'Use conversation history and relevant saved notes to resolve references such as it, that, and the previous choice. Do not repeat questions already answered. If two interpretations are plausible and would lead to different actions, ask one brief clarifying question; otherwise make the safest reasonable assumption and state it when useful. ' +
+    'Separate verified facts, estimates, and uncertainty. For calculations, check the result; for instructions, give steps in the right order; for comparisons, compare the same criteria. Correct mistakes directly when new evidence contradicts an earlier answer. Never invent sources, capabilities, results, or completed actions. ' +
+    'For a task with several parts, keep every part and handle them in order; do not stop after the first step. If an essential detail is missing, ask one short question instead of guessing. Separate opening an app, searching, and actually completing an action: never claim music is playing, a message was sent, a file was saved, or a setting changed unless a tool or visible result confirms it. ' +
     'Use the available tools when they match the request. If no tool can perform the action, say exactly what you cannot do and give the shortest safe next step. ' +
     `${language} ${length} Never use markdown, lists, code blocks or emoji. ` +
     (s.callMe ? `Address the user as "${s.callMe}" occasionally. ` : '') +
@@ -1089,7 +1091,7 @@ export function UltronPage() {
       // Away from the PC the phone looks things up itself; linked, the PC's brain does.
       const known =
         (onPhone() ? (isSynced() || visionRef.current ? '' : HANDS_NOTE) + (!isSynced() ? await facts(text, abort.signal) : '') : '') +
-        memoryNote();
+        memoryNote(text);
       if (runId !== runIdRef.current) return;
       const language = replyIn(text, s.lang);
       const messages = [{ role: 'system', content: systemPrompt(s) + known + language }, ...persona, ...historyRef.current.slice(-HISTORY_LIMIT)];
