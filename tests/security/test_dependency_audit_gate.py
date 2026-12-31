@@ -453,7 +453,7 @@ def test_eventsource_exception_is_guarded_to_rig_core_and_exact_patch(tmp_path):
         "advisories": ["RUSTSEC-2026-0733"],
         "reason": "The exact upstream pull request fixes the byte offset and prevents the panic.",
         "upstream": "https://github.com/jpopesculian/eventsource-stream/pull/10",
-        "expires": "2027-02-15",
+        "expires": "2027-02-14",
     }
     policy = gate.read_policy(policy_file(tmp_path, [entry]), TODAY)
     path = tmp_path / "Cargo.lock"
