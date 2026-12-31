@@ -6,6 +6,7 @@ Only explicit success evidence from a tool may mark a step verified.
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
 from typing import Any
@@ -89,6 +90,37 @@ _VERIFIED = re.compile(
 )
 
 
+def _structured_status(result: str) -> str | None:
+    """Prefer explicit machine-readable tool outcomes over matching prose."""
+    try:
+        payload = json.loads(result)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+
+    error = payload.get("error")
+    if error not in (None, "", False):
+        return "failed"
+    success = payload.get("success")
+    verified = payload.get("verified")
+    changed = payload.get("changed")
+    status = str(payload.get("status", "")).strip().lower()
+    if success is False or verified is False or status in {
+        "failed", "failure", "error", "denied", "cancelled", "canceled"
+    }:
+        return "failed"
+    if status in {"pending", "awaiting_confirmation", "requires_confirmation"}:
+        return "pending"
+    if changed is False:
+        return "unverified"
+    if success is True or verified is True or status in {
+        "success", "succeeded", "completed", "complete", "verified"
+    }:
+        return "verified"
+    return None
+
+
 @dataclass(frozen=True)
 class TaskStep:
     number: int
@@ -112,16 +144,18 @@ class TaskExecution:
             return None
 
         text = str(result or "")
-        if _PENDING.search(text):
-            status = "pending"
-        elif _FAILED.search(text):
-            status = "failed"
-        elif _NO_CHANGE.search(text):
-            status = "unverified"
-        elif _VERIFIED.search(text):
-            status = "verified"
-        else:
-            status = "reported"
+        status = _structured_status(text)
+        if status is None:
+            if _PENDING.search(text):
+                status = "pending"
+            elif _FAILED.search(text):
+                status = "failed"
+            elif _NO_CHANGE.search(text):
+                status = "unverified"
+            elif _VERIFIED.search(text):
+                status = "verified"
+            else:
+                status = "reported"
 
         step = TaskStep(
             number=len(self.steps) + 1,
