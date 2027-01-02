@@ -304,9 +304,9 @@ export function UltronPage() {
   const voiceSetupSeen = useRef(-1); // -1: not polled yet
   // Vision mode: the webcam fills the screen and each question carries one frame.
   const [vision, setVision] = useState(false);
-  // Pilot mode: Roohu drives the PC; the server owns it, so this only mirrors and switches it.
+  // Roohu Drive: Roohu controls the PC; the server owns it, so this only mirrors and switches it.
   const [pilot, setPilot] = useState('');
-  // On a phone, Pilot works in other apps (lib/pilot.ts). One tap switches it on.
+  // On a phone, Roohu Drive works in other apps (lib/pilot.ts). One tap switches it on.
   const [flying, setFlying] = useState(false);
   const flyingRef = useRef(flying);
   flyingRef.current = flying;
@@ -2091,9 +2091,9 @@ export function UltronPage() {
                 className={`jv-vis-pill ${pilot ? 'jv-on' : ''}`}
                 onClick={togglePilot}
                 aria-pressed={!!pilot}
-                title="Pilot mode: tell Roohu what to do and it drives your mouse and keyboard. Esc twice stops it."
+                title="Roohu Drive: tell Roohu what to do and it controls your mouse and keyboard. Press Esc twice to stop it."
               >
-                <Crosshair size={16} aria-hidden /> {pilot ? `Pilot · ${pilot.slice(0, 28)}` : 'Pilot mode'}
+                <Crosshair size={16} aria-hidden /> {pilot ? `Roohu Drive · ${pilot.slice(0, 28)}` : 'Roohu Drive'}
               </button>
             )}
           </div>
