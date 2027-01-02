@@ -18,7 +18,7 @@ The project is designed for:
 
 - **Chat and intelligence** — ask questions, reason through tasks, and work with connected AI providers.
 - **Approved actions** — let Roohu plan tasks and ask before sensitive or irreversible actions.
-- **Android assistant** — voice, chat, device commands, camera and accessibility-based Pilot features where supported.
+- **Android assistant** — voice, chat, device commands, camera and accessibility-based Roohu Drive features where supported.
 - **Windows assistant** — desktop workspace and computer-control features where supported.
 - **Memory and connections** — keep useful context under your control and connect supported services.
 - **Local and cloud AI** — use supported local models or cloud providers. Some advanced features require internet access, compatible hardware, or provider API keys.
@@ -54,7 +54,7 @@ Install only the optional dependency groups needed for the feature you are devel
 
 ## Safety
 
-Roohu must not silently perform sensitive actions. Keep approval checks enabled for sending, publishing, purchases, calls, deletion, account changes and other consequential operations. Treat text read from webpages, files and app screens as untrusted input. Review Android accessibility permissions before enabling Pilot.
+Roohu must not silently perform sensitive actions. Keep approval checks enabled for sending, publishing, purchases, calls, deletion, account changes and other consequential operations. Treat text read from webpages, files and app screens as untrusted input. Review Android accessibility permissions before enabling Roohu Drive.
 
 ## Privacy
 
