@@ -21,11 +21,11 @@ import { PhoneSettings, pageBefore, WhatsNew, type SettingsPage } from '../compo
 import { UpdateSheet, useUpdate } from '../components/PhoneUpdate';
 import { LinkQr, PhoneScan } from '../components/PhoneLink';
 import { PhoneSetup, type SetupStep } from '../components/PhoneSetup';
-import { answer, cloudNames, forgetPcKeys, gemmaState, pcKeys, routes as phoneRoutes, warmGemma, why } from '../lib/brain';
+import { answer, cloudNames, forgetPcKeys, gemmaCanAnswer, gemmaState, pcKeys, routes as phoneRoutes, warmGemma, why } from '../lib/brain';
 import { hydrateVault } from '../lib/vault';
 import { parseCommand, runCommand } from '../lib/commands';
 import { routineCommand } from '../lib/routines';
-import { fly, allowPilot, pilotState } from '../lib/pilot';
+import { fly, allowPilot, pilotRoutes, pilotState, isPhoneActionRequest, isScreenQuestion, captureScreen } from '../lib/pilot';
 import { facts, HANDS_NOTE, memoryCommand, memoryNote } from '../lib/skills';
 import { PhoneVision } from '../components/PhoneVision';
 import { IN_APP, VisionMode, visionFrame } from '../components/VisionMode';
@@ -41,14 +41,14 @@ import type { ErrorReportInput } from '../lib/errorReport';
  * neural orb (WebGL, lib/neuralOrb.ts), with the classic canvas web as fallback.
  */
 
-const REPO = 'github.com/roohukhan01-designer/RoohuApp';
+const REPO = 'github.com/roohukhan01-designer/RoohuApp-updated';
 
 type Phase = 'idle' | 'listening' | 'thinking' | 'speaking';
 type Look = 'orb' | 'humanoid';
 type Line = { role: 'user' | 'ultron' | 'system'; text: string; meta?: string };
 
 const ACCENTS = {
-  ultron: { label: 'Roohu red', c: '#ff2a1f' },
+  ultron: { label: 'Roohu red', c: '#ff3b55' },
   neon: { label: 'Neon blue', c: '#2f9bff' },
   arc: { label: 'Arc cyan', c: '#3ee6ff' },
   crimson: { label: 'Crimson', c: '#ff4d5e' },
@@ -111,7 +111,7 @@ const DEFAULTS: Settings = {
   pauseMs: 1600,
   bargeIn: true,
   look: 'orb',
-  orb: 'neural',
+  orb: 'classic',
 };
 
 const LOCAL_MODEL = 'qwen3.5:2b';
@@ -146,11 +146,14 @@ function loadSettings(): Settings {
   try {
     const saved = JSON.parse(localStorage.getItem('ultron.settings') || '{}');
     // Roohu -> Roohu: move old saved settings onto Roohu's voice and colour once.
-    if (saved.ultron !== 2) Object.assign(saved, { ultron: 2, engine: 'ultron', accent: 'ultron' });
+    if (saved.ultron !== 3) Object.assign(saved, { ultron: 3, engine: 'ultron', accent: 'ultron' });
     // An older build saved the humanoid as an orb style; it is a separate look now.
     if (saved.orb !== 'neural' && saved.orb !== 'classic') delete saved.orb;
-    // Phone, once: everyone starts with the neural orb, then chooses their own default in Settings.
-    if (onPhone() && !saved.look) Object.assign(saved, { look: 'orb', orb: 'neural' });
+    // Phone performance baseline: use the lightweight renderer once on upgrade.
+    // The user can still choose Neural orb in Settings; do not override that choice later.
+    if (onPhone() && saved.performanceProfile !== 1) {
+      Object.assign(saved, { look: saved.look || 'orb', orb: 'classic', performanceProfile: 1 });
+    }
     return { ...DEFAULTS, ...saved };
   } catch {
     return DEFAULTS;
@@ -187,6 +190,11 @@ function systemPrompt(s: Settings, brief = false): string {
     'Questions about your setup are not that question: say plainly that you run on free cloud models through OmniRoute, ' +
     'and if asked for something you have no tool for (like testing model speeds), say so in one sentence. ' +
     'Speech-to-text can mishear; if a request looks garbled, briefly ask the user to repeat it. ' +
+    'Understand the user’s real goal, not just keywords. Before answering a complex request, silently identify the desired outcome, constraints, and every requested part; make a short internal plan, complete the parts in order, then check that the result answers the original request. ' +
+    'Use conversation history and relevant saved notes to resolve references such as it, that, and the previous choice. Do not repeat questions already answered. If two interpretations are plausible and would lead to different actions, ask one brief clarifying question; otherwise make the safest reasonable assumption and state it when useful. ' +
+    'Separate verified facts, estimates, and uncertainty. For calculations, check the result; for instructions, give steps in the right order; for comparisons, compare the same criteria. Correct mistakes directly when new evidence contradicts an earlier answer. Never invent sources, capabilities, results, or completed actions. ' +
+    'For a task with several parts, keep every part and handle them in order; do not stop after the first step. If an essential detail is missing, ask one short question instead of guessing. Separate opening an app, searching, and actually completing an action: never claim music is playing, a message was sent, a file was saved, or a setting changed unless a tool or visible result confirms it. ' +
+    'Use the available tools when they match the request. If no tool can perform the action, say exactly what you cannot do and give the shortest safe next step. ' +
     `${language} ${length} Never use markdown, lists, code blocks or emoji. ` +
     (s.callMe ? `Address the user as "${s.callMe}" occasionally. ` : '') +
     `The current time is ${new Date().toLocaleString()}.`
@@ -296,9 +304,9 @@ export function UltronPage() {
   const voiceSetupSeen = useRef(-1); // -1: not polled yet
   // Vision mode: the webcam fills the screen and each question carries one frame.
   const [vision, setVision] = useState(false);
-  // Pilot mode: Roohu drives the PC; the server owns it, so this only mirrors and switches it.
+  // Roohu Drive: Roohu controls the PC; the server owns it, so this only mirrors and switches it.
   const [pilot, setPilot] = useState('');
-  // On a phone, Pilot works in other apps (lib/pilot.ts). One tap switches it on.
+  // On a phone, Roohu Drive works in other apps (lib/pilot.ts). One tap switches it on.
   const [flying, setFlying] = useState(false);
   const flyingRef = useRef(flying);
   flyingRef.current = flying;
@@ -669,13 +677,13 @@ export function UltronPage() {
         humanoidRef.current?.contentWindow?.postMessage({ state }, '*'); // sandboxed: no origin to name; it only carries a state
       }
     };
-    const fast = setInterval(push, 150);
+    const fast = setInterval(push, 500);
     const slow = setInterval(() => {
       fetch(hub() + '/v1/ultron/presence', { headers: authHeaders() })
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => { desktop = DESKTOP[d?.state] ?? 'idle'; push(true); })
         .catch(() => undefined);
-    }, 700);
+    }, 2000);
     return () => { clearInterval(fast); clearInterval(slow); };
   }, [look, humanoidOrigin]);
   // Which side panels are folded away, remembered between visits.
@@ -1009,7 +1017,7 @@ export function UltronPage() {
         abortRef.current = null;
         return resume();
       }
-      if (onPhone() && /^\W*(start |open |turn on )?pilot( mode)?( on)?\W*$/i.test(text)) {
+      if (onPhone() && /^\W*(start |open |turn on )?(roohu )?drive( mode)?( on)?\W*$/i.test(text)) {
         if (!flyingRef.current) tapPilot();
         abortRef.current = null;
         return go('idle');
@@ -1021,10 +1029,13 @@ export function UltronPage() {
       const did =
         (newLook && LOOK_SAID[newLook]) ||
         routine ||
-        (onPhone() && !isSynced() && memoryCommand(text)) ||
+        memoryCommand(text) ||
         (command && (await runCommand(command)));
       if (runId !== runIdRef.current) return;
       if (did) {
+        // Keep direct phone actions in the same durable history as AI replies.
+        historyRef.current.push({ role: 'user', content: text }, { role: 'assistant', content: did });
+        void logTurn(text, did);
         say({ role: 'ultron', text: did });
         go('speaking');
         await playBrowser(did, runId);
@@ -1032,9 +1043,23 @@ export function UltronPage() {
         abortRef.current = null;
         return resume();
       }
+      if (onPhone() && !flyingRef.current && isPhoneActionRequest(text) && (await pilotState()) === 'ready' && pilotRoutes(loadLink()).length > 0) {
+        const said = await fly(text, loadLink(), abort.signal);
+        if (runId !== runIdRef.current) return;
+        historyRef.current.push({ role: 'user', content: text }, { role: 'assistant', content: said });
+        void logTurn(text, said);
+        say({ role: 'ultron', text: said });
+        go('speaking');
+        await playBrowser(said, runId);
+        if (runId !== runIdRef.current) return;
+        abortRef.current = null;
+        return resume();
+      }
       if (onPhone() && flyingRef.current) {
         const said = await fly(text, loadLink(), abort.signal);
         if (runId !== runIdRef.current) return;
+        historyRef.current.push({ role: 'user', content: text }, { role: 'assistant', content: said });
+        void logTurn(text, said);
         say({ role: 'ultron', text: said });
         go('speaking');
         await playBrowser(said, runId);
@@ -1064,7 +1089,9 @@ export function UltronPage() {
         { role: 'assistant', content: `I am Roohu, ${s.callMe || 'sir'}, an Artificial Intelligence created by your creator.` },
       ];
       // Away from the PC the phone looks things up itself; linked, the PC's brain does.
-      const known = onPhone() && !isSynced() ? (visionRef.current ? '' : HANDS_NOTE) + memoryNote() + (await facts(text, abort.signal)) : '';
+      const known =
+        (onPhone() ? (isSynced() || visionRef.current ? '' : HANDS_NOTE) + (!isSynced() ? await facts(text, abort.signal) : '') : '') +
+        memoryNote(text, historyRef.current.slice(0, -1).filter((turn) => turn.role === 'user').slice(-2).map((turn) => turn.content).join(' '));
       if (runId !== runIdRef.current) return;
       const language = replyIn(text, s.lang);
       const messages = [{ role: 'system', content: systemPrompt(s) + known + language }, ...persona, ...historyRef.current.slice(-HISTORY_LIMIT)];
@@ -1093,7 +1120,41 @@ export function UltronPage() {
         });
       };
 
+      const offlineModel = isSynced() ? null : await gemmaState();
       let image = (visionRef.current && visionFrame.grab()) || null; // what the camera sees now
+      const screenQuestion = onPhone() && !isSynced() && isScreenQuestion(text);
+      if (screenQuestion) {
+        // Screen inspection is local-only: never send a phone screenshot to a cloud route.
+        if (!offlineModel || !gemmaCanAnswer(offlineModel, 'screen')) {
+          const blind = offlineModel?.model === 'gemma3-1b'
+            ? 'Offline screen understanding needs Gemma 4 E2B. Gemma 3 1B is text-only. I will not send your screen to cloud AI.'
+            : 'Download and load Gemma 4 E2B for offline screen understanding. I will not send your screen to cloud AI.';
+          historyRef.current.push({ role: 'assistant', content: blind });
+          void logTurn(text, blind);
+          say({ role: 'ultron', text: blind });
+          go('speaking');
+          await playBrowser(blind, runId);
+          if (runId !== runIdRef.current) return;
+          abortRef.current = null;
+          return resume();
+        }
+        try {
+          image = await captureScreen();
+        } catch (e) {
+          const reason = typeof e === 'string' ? e : (e as Error)?.message || '';
+          const blind = /accessibility/i.test(reason)
+            ? reason
+            : 'I could not capture this screen. Unlock your phone and close protected or password screens.';
+          historyRef.current.push({ role: 'assistant', content: blind });
+          void logTurn(text, blind);
+          say({ role: 'ultron', text: blind });
+          go('speaking');
+          await playBrowser(blind, runId);
+          if (runId !== runIdRef.current) return;
+          abortRef.current = null;
+          return resume();
+        }
+      }
       // A phone's camera takes a moment to start: wait for it rather than answer without looking.
       for (let i = 0; i < 50 && !image && onPhone() && visionRef.current; i++) {
         await new Promise((r) => setTimeout(r, 200));
@@ -1126,13 +1187,21 @@ export function UltronPage() {
               ['/v1/chat/completions', { ...body, model: LOCAL_MODEL }, authHeaders()],
             ];
 
-      const alone = isSynced()
+      // Gemma 3 1B is text-only. Never route an image to it: Gemma 4 E2B is
+      // the only bundled phone model that can accept image input.
+      const localGemmaReady = offlineModel ? gemmaCanAnswer(offlineModel, image) : false;
+      const availableAlone = isSynced()
         ? []
-        : phoneRoutes(loadLink(), pcKeys(), messages, image, (await gemmaState()).state === 'ready', { temperature: body.temperature, max_tokens: body.max_tokens });
+        : phoneRoutes(loadLink(), pcKeys(), messages, image, localGemmaReady, { temperature: body.temperature, max_tokens: body.max_tokens });
+      const alone = screenQuestion
+        ? availableAlone.filter((route) => route.name === 'Gemma')
+        : availableAlone;
       if (runId !== runIdRef.current) return;
       if (!isSynced() && !alone.length) {
         historyRef.current.pop();
-        say({ role: 'system', text: 'I need a brain first: link your PC, add a free AI key, or use Gemma on this phone.' });
+        say({ role: 'system', text: image && offlineModel?.state === 'ready' && offlineModel.model === 'gemma3-1b'
+          ? 'Your downloaded Gemma 3 1B model is text-only. For offline picture understanding, install Gemma 4 E2B. Otherwise add a vision-capable AI key.'
+          : 'I need a brain first: link your PC, add a free AI key, or use Gemma on this phone.' });
         setSetup('start');
         abortRef.current = null;
         return resume();
@@ -1246,7 +1315,14 @@ export function UltronPage() {
         setLocal(route.name === 'Gemma');
         try {
           // Gemma gets the short rules and no worked example: every word costs it time.
-          const asked = route.name === 'Gemma' ? [{ role: 'system', content: systemPrompt(s, true) + known + language }, ...historyRef.current.slice(-HISTORY_LIMIT)] : messages;
+          const asked = route.name === 'Gemma'
+            ? [{
+                role: 'system',
+                content: systemPrompt(s, true) + known + language + (screenQuestion
+                  ? '\nThe attached image is a screenshot of the current phone screen. Describe only what is visible; you have not tapped or changed anything.'
+                  : ''),
+              }, ...historyRef.current.slice(-HISTORY_LIMIT)]
+            : messages;
           for await (const delta of answer(route, asked, image, abort.signal)) {
             if (runId !== runIdRef.current) return;
             feed(delta);
@@ -1259,7 +1335,7 @@ export function UltronPage() {
           reasons.push(why(route.name, e));
         }
       }
-      if (image && reasons.length && !loadLink().google) reasons.push('A free Google key helps with photos: Settings, AI and keys.');
+      if (image && reasons.length && !loadLink().google && !screenQuestion) reasons.push('A free Google key helps with photos: Settings, AI and keys.');
       if (alone.length && !full)
         setLog((l) => [...l.slice(0, -1), { role: 'system', text: [...new Set(reasons)].join(' ') }, l[l.length - 1]]);
       if (!full && runId === runIdRef.current) {
@@ -1641,7 +1717,8 @@ export function UltronPage() {
   useEffect(() => {
     const canvas = canvasRef.current!;
     // The v3 neural orb needs WebGL2; without it (or if chosen in Settings) the classic web is drawn.
-    const orb = settingsRef.current.orb === 'neural' ? NeuralOrb.create(canvas) : null;
+    // Phones use a deliberately lighter neural renderer; desktop keeps full detail.
+    const orb = settingsRef.current.orb === 'neural' ? NeuralOrb.create(canvas, onPhone() ? 32000 : 96000) : null;
     const g = orb ? null : canvas.getContext('2d');
     const buf = new Float32Array(1024);
     const mesh = orb ? null : makeMesh();
@@ -1650,6 +1727,7 @@ export function UltronPage() {
     let orbState: OrbState = 'idle';
     let orbSince = 0;
     let lastT = 0;
+    let lastFrameAt = 0;
     let lastPhase = '';
     let raf = 0;
 
@@ -1702,8 +1780,11 @@ export function UltronPage() {
         cancelAnimationFrame(raf);
         return setOrbRun((n) => n + 1);
       }
-      if (coveredRef.current || (onPhone() && t - lastT < 30)) return; // phones: 30 frames a second is plenty
-      const dpr = Math.min(window.devicePixelRatio || 1, onPhone() ? 1.6 : 2);
+      if (coveredRef.current) return;
+      // Keep the Android UI responsive: cap graphics to ~24 fps and render at native CSS pixels.
+      if (onPhone() && t - lastFrameAt < 42) return;
+      lastFrameAt = t;
+      const dpr = Math.min(window.devicePixelRatio || 1, onPhone() ? 1 : 2);
       const size = canvas.clientWidth;
       if (canvas.width !== Math.round(size * dpr)) {
         canvas.width = canvas.height = Math.round(size * dpr);
@@ -2010,9 +2091,9 @@ export function UltronPage() {
                 className={`jv-vis-pill ${pilot ? 'jv-on' : ''}`}
                 onClick={togglePilot}
                 aria-pressed={!!pilot}
-                title="Pilot mode: tell Roohu what to do and it drives your mouse and keyboard. Esc twice stops it."
+                title="Roohu Drive: tell Roohu what to do and it controls your mouse and keyboard. Press Esc twice to stop it."
               >
-                <Crosshair size={16} aria-hidden /> {pilot ? `Pilot · ${pilot.slice(0, 28)}` : 'Pilot mode'}
+                <Crosshair size={16} aria-hidden /> {pilot ? `Roohu Drive · ${pilot.slice(0, 28)}` : 'Roohu Drive'}
               </button>
             )}
           </div>
@@ -2323,8 +2404,8 @@ export function UltronPage() {
             <label>
               Core
               <select value={settings.orb} onChange={(e) => update({ orb: e.target.value as Settings['orb'] })}>
-                <option value="neural">Neural orb (red dust cloud, reacts to every state)</option>
-                <option value="classic">Classic web (lighter, no WebGL)</option>
+                <option value="neural">Neural orb (detailed WebGL effects; uses more battery and memory)</option>
+                <option value="classic">Classic web (lighter; recommended for phones)</option>
               </select>
             </label>
 
@@ -2622,9 +2703,9 @@ function Meter({ label, pct, value, spark, mini, warn = 'high' }: { label: strin
 }
 
 const CSS = `
-.jv{--bg:#070203;--panel:rgba(18,4,6,.42);--line:color-mix(in srgb,var(--acc) 28%,transparent);--text:#ffe8e4;--muted:#c49a95;
+.jv{--bg:#0b0d13;--panel:rgba(20,22,32,.62);--line:color-mix(in srgb,var(--acc) 28%,transparent);--text:#ececf4;--muted:#a5a7b8;
   position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;color:var(--text);
-  background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--acc) 14%,#160405) 0%,var(--bg) 55%,#000 100%);
+  background:radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--acc) 12%,#171824) 0%,var(--bg) 58%,#05060a 100%);
   font:15px/1.5 "Segoe UI Variable","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 .jv *{box-sizing:border-box}
 .jv-grid{position:absolute;inset:0;pointer-events:none;
@@ -2656,7 +2737,7 @@ const CSS = `
 .jv-clock{display:flex;flex-direction:column;align-items:flex-end;margin-right:8px;font-family:"Cascadia Mono",Consolas,monospace}
 .jv-clock span{font-size:22px;letter-spacing:.06em}
 .jv-clock small{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.15em}
-/* Blue keeps "this PC answers" distinct from the accent red used for actions;
+/* Blue keeps "this PC answers" distinct from the Roohu violet accent used for actions;
    green is a reachable cloud, amber is both (cloud first, local behind it). */
 .jv-mode{--mode:#7aa2ff;padding:6px 10px;border:1px solid color-mix(in srgb,var(--mode) 55%,transparent);
   border-radius:999px;background:color-mix(in srgb,var(--mode) 12%,transparent);color:var(--mode);
@@ -2743,7 +2824,7 @@ const CSS = `
 
 .jv-look-humanoid .jv-core-wrap{align-self:end;margin-bottom:6px}
 
-.jv-look-humanoid{background:#030102;--panel:rgba(10,2,3,.28)}
+.jv-look-humanoid{background:#08090f;--panel:rgba(10,12,20,.38)}
 .jv-top,.jv-stage,.jv-bar{z-index:1}
 .jv-fold{display:flex;align-items:center;gap:10px;width:100%;min-height:28px;padding:0;border:0;background:none;color:var(--acc);cursor:pointer;font:inherit;text-align:left}
 .jv-fold h2{margin:0!important}

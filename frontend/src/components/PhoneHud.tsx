@@ -128,7 +128,7 @@ export function PhoneHud(p: {
       {!talked && !p.vision && (
         <div className="ph-ideas">
           <button onClick={p.onVision}><Camera size={16} aria-hidden /> Ask about what you see</button>
-          <button onClick={p.onPilot}><Crosshair size={16} aria-hidden /> Pilot: I use your phone for you</button>
+          <button onClick={p.onPilot}><Crosshair size={16} aria-hidden /> Roohu Drive: I use your phone for you</button>
           {IDEAS.map((i) => <button key={i} onClick={() => p.onAsk(i)}>{i}</button>)}
         </div>
       )}
@@ -137,7 +137,7 @@ export function PhoneHud(p: {
         <button type="button" className={`ph-ico ${p.vision ? 'on' : ''}`} onClick={p.onVision} aria-pressed={p.vision} aria-label={p.vision ? 'Close the camera' : 'Open the camera'}>
           <Camera size={22} />
         </button>
-        <button type="button" className={`ph-ico ${p.pilot ? 'on' : ''}`} onClick={p.onPilot} aria-pressed={p.pilot} aria-label={p.pilot ? 'Switch Pilot off' : 'Switch Pilot on'}>
+        <button type="button" className={`ph-ico ${p.pilot ? 'on' : ''}`} onClick={p.onPilot} aria-pressed={p.pilot} aria-label={p.pilot ? 'Switch Roohu Drive off' : 'Switch Roohu Drive on'}>
           <Crosshair size={22} />
         </button>
         <label className="sr-only" htmlFor="ph-input">Message Roohu</label>
@@ -180,23 +180,23 @@ export function PhoneHud(p: {
 
       {p.pilotCard && (
         <div className="ph-scrim" onClick={() => p.onPilotCard('close')}>
-          <section className="ph-sheet ph-pilot" role="dialog" aria-label="Pilot" onClick={(e) => e.stopPropagation()}>
+          <section className="ph-sheet ph-pilot" role="dialog" aria-label="Roohu Drive" onClick={(e) => e.stopPropagation()}>
             <header>
-              <h2>Pilot</h2>
+              <h2>Roohu Drive</h2>
               <button className="ph-ico" onClick={() => p.onPilotCard('close')} aria-label="Close"><X size={22} /></button>
             </header>
             {p.pilotCard === 'old' ? (
-              <p>Pilot needs Android 11 or newer.</p>
+              <p>Roohu Drive needs Android 11 or newer.</p>
             ) : p.pilotCard === 'off' ? (
               <>
-                <p>First, allow it once: in Android’s Accessibility settings, open <b>Roohu Pilot</b> and switch it on. Then tap Pilot here again.</p>
+                <p>First, allow it once: in Android’s Accessibility settings, open <b>Roohu Drive</b> and switch it on. Then tap Roohu Drive here again.</p>
                 <p className="ph-fine">Is it greyed out? Roohu’s App info in Android settings, tap the three dots, then “Allow restricted settings”.</p>
                 <button className="ph-start" onClick={() => (p.onPilotCard('close'), void allowPilot())}>Open Android settings</button>
               </>
             ) : (
               <>
-                <p className="ph-fine">Pilot sends the words on your screen to the AI you chose. It asks before it sends, buys or deletes, never types passwords, and stays out of banking apps. Stop it with STOP.</p>
-                <button className="ph-start" onClick={() => p.onPilotCard('start')}>Start Pilot</button>
+                <p className="ph-fine">Roohu Drive sends the words on your screen to the AI you chose. It asks before it sends, buys or deletes, never types passwords, and stays out of banking apps. Stop it with STOP.</p>
+                <button className="ph-start" onClick={() => p.onPilotCard('start')}>Start Roohu Drive</button>
               </>
             )}
           </section>
@@ -255,8 +255,8 @@ const CSS = `
 .ph-note{margin:14px 0 0;padding:10px 16px;border-radius:16px;background:var(--glass);font-size:14px;line-height:1.45;color:var(--text)}
 .ph-ideas{flex:none;display:flex;gap:8px;overflow-x:auto;padding:0 16px 14px;scrollbar-width:none;scroll-snap-type:x proximity;scroll-padding:16px}
 .ph-ideas button,.pv-asks button{flex:none;display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 18px;border:1px solid var(--edge);border-radius:24px;background:var(--glass);color:var(--text);font:400 15px "Geist Variable",sans-serif;scroll-snap-align:start}
-.ph-dock{flex:none;display:flex;align-items:center;gap:4px;margin:0 14px 6px;padding:7px;border-radius:36px;background:var(--glass);backdrop-filter:blur(22px) saturate(1.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 0 1px var(--edge),0 12px 40px rgba(0,0,0,.5)}
-.ph-dock::before{content:"";position:absolute;inset:-14px 6%;z-index:-1;border-radius:50px;background:linear-gradient(90deg,var(--acc),var(--warm),var(--acc)) 0/200% 100%;filter:blur(24px);opacity:.16;transition:opacity .5s;animation:ph-flow 5s linear infinite}
+.ph-dock{flex:none;display:flex;align-items:center;gap:4px;margin:0 14px 6px;padding:7px;border-radius:36px;background:var(--glass);backdrop-filter:blur(8px) saturate(1.15);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),inset 0 0 0 1px var(--edge),0 12px 40px rgba(0,0,0,.5)}
+.ph-dock::before{content:"";position:absolute;inset:-14px 6%;z-index:-1;border-radius:50px;background:linear-gradient(90deg,var(--acc),var(--warm),var(--acc)) 0/200% 100%;filter:blur(12px);opacity:.12;transition:opacity .5s;animation:ph-flow 9s linear infinite}
 .ph-dock-listening::before,.ph-dock-speaking::before{opacity:.45}
 .ph-dock-thinking::before{opacity:.5;animation-duration:1.4s}
 @keyframes ph-flow{to{background-position:200% 0}}

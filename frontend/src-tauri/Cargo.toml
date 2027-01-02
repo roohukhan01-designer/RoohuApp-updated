@@ -1,7 +1,7 @@
 [package]
-name = "openjarvis-desktop"
-version = "1.0.1"
-description = "Ultron Desktop — Native AI assistant with energy monitoring, trace debugging, and learning visualization"
+name = "roohu-desktop"
+version = "2.0.0"
+description = "Roohu Desktop — Personal AI assistant for Windows, Linux, and macOS"
 edition = "2021"
 license = "MIT"
 
@@ -23,23 +23,26 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 reqwest = { version = "0.13", features = ["json", "multipart"] }
 tokio = { version = "1", features = ["full"] }
+keyring-core = "1"
 
-# Cloud API keys are stored in the OS credential store via `keyring`. keyring v3
-# enables NO backend by default — without an explicit per-platform feature it
-# silently falls back to a non-persistent in-memory mock, so keys would not
-# survive an app restart. Each desktop target opts into its native store.
+# Use keyring-core with explicit OS-native stores. The Linux store uses libdbus,
+# not zbus, so the desktop dependency graph has no vulnerable legacy zbus branch.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc = "0.2"
 dispatch = "0.2"
-keyring = { version = "3", features = ["apple-native"] }
+apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-keyring = { version = "3", features = ["windows-native"] }
+windows-native-keyring-store = "1.1"
 
 [target.'cfg(target_os = "linux")'.dependencies]
-# Blocking Secret Service backend (no internal async runtime, so it is safe to
-# call from the tokio-driven Tauri commands). Needs libdbus-1-dev at build time.
-keyring = { version = "3", features = ["sync-secret-service", "crypto-rust"] }
+dbus-secret-service-keyring-store = { version = "1.1", features = ["crypto-rust", "vendored"] }
+# Tauri's Linux notification and single-instance plugins share this patched stack.
+zbus = { version = "6.9.0", default-features = false, features = ["default-rt", "service"] }
+
+[patch.crates-io]
+tauri-plugin-notification = { git = "https://github.com/tauri-apps/plugins-workspace", rev = "b5658b33da66493972e5430d80817897aaaa5079" }
+tauri-plugin-single-instance = { git = "https://github.com/tauri-apps/plugins-workspace", rev = "f88a7fdae2e6467803a5ac7fd5cc58f066b4eb58" }
 
 [features]
 default = ["custom-protocol"]

@@ -195,6 +195,7 @@ def test_removed_advisory_requires_exception_cleanup():
         {"lockfile": "elsewhere.lock"},
         {"unknown_guard": True},
         {"only_parents": {"dspy": "*"}},
+        {"only_source": "*"},
     ],
 )
 def test_invalid_or_expired_exception_is_rejected(tmp_path, change):
@@ -279,7 +280,40 @@ def test_rust_config_denies_yanked_unsound_and_unknown_sources():
     config = gate.tomllib.loads(text)
     assert config["advisories"]["yanked"] == "deny"
     assert config["advisories"]["unsound"] == "all"
-    assert config["sources"] == {"unknown-registry": "deny", "unknown-git": "deny"}
+    assert config["sources"] == {
+        "unknown-registry": "deny",
+        "unknown-git": "deny",
+        "required-git-spec": "rev",
+        "allow-git": [
+            "https://github.com/tauri-apps/plugins-workspace",
+            "https://github.com/jpopesculian/eventsource-stream",
+        ],
+    }
+
+
+def test_only_exact_reviewed_signed_tauri_git_sources_are_allowed(tmp_path):
+    path = tmp_path / "Cargo.lock"
+    source = gate.REVIEWED_CARGO_GIT_SOURCES[("tauri-plugin-notification", "2.8.1")]
+    path.write_text(
+        '[[package]]\nname="tauri-plugin-notification"\n'
+        'version="2.8.1"\nsource="' + source + '"\n'
+    )
+    assert gate.lock_packages(path, "frontend/src-tauri/Cargo.lock") == [
+        {"name": "tauri-plugin-notification", "version": "2.8.1"}
+    ]
+
+
+def test_unreviewed_or_moved_tauri_git_commit_fails_closed(tmp_path):
+    path = tmp_path / "Cargo.lock"
+    source = gate.REVIEWED_CARGO_GIT_SOURCES[
+        ("tauri-plugin-notification", "2.8.1")
+    ].replace("b5658b33", "00000000")
+    path.write_text(
+        '[[package]]\nname="tauri-plugin-notification"\n'
+        'version="2.8.1"\nsource="' + source + '"\n'
+    )
+    with pytest.raises(gate.AuditError, match="Unreviewed Rust package source"):
+        gate.lock_packages(path, "frontend/src-tauri/Cargo.lock")
 
 
 def test_exception_is_limited_to_its_lockfile():
@@ -379,3 +413,87 @@ def test_cli_new_advisory_is_a_failing_check(tmp_path, monkeypatch):
     assert result == 1
     report = json.loads(Path("report.json").read_text())
     assert report["findings"][0]["excepted"] is False
+
+
+def test_eventsource_patch_requires_exact_reviewed_upstream_commit(tmp_path):
+    path = tmp_path / "Cargo.lock"
+    source = gate.REVIEWED_CARGO_GIT_SOURCES[("eventsource-stream", "0.2.3")]
+    path.write_text(
+        '[[package]]\nname="eventsource-stream"\n'
+        'version="0.2.3"\nsource="' + source + '"\n'
+    )
+    assert gate.lock_packages(path, "rust/Cargo.lock") == [
+        {"name": "eventsource-stream", "version": "0.2.3"}
+    ]
+    entry = {
+        "package": "eventsource-stream",
+        "version": "0.2.3",
+        "only_source": source,
+    }
+    gate.validate_parent_conditions([entry], path)
+    moved = source.replace("665393df", "00000000")
+    path.write_text(
+        '[[package]]\nname="eventsource-stream"\n'
+        'version="0.2.3"\nsource="' + moved + '"\n'
+    )
+    with pytest.raises(gate.AuditError, match="source condition"):
+        gate.validate_parent_conditions([entry], path)
+    with pytest.raises(gate.AuditError, match="Unreviewed Rust package source"):
+        gate.lock_packages(path, "rust/Cargo.lock")
+
+
+def test_eventsource_exception_is_guarded_to_rig_core_and_exact_patch(tmp_path):
+    source = gate.REVIEWED_CARGO_GIT_SOURCES[("eventsource-stream", "0.2.3")]
+    entry = {
+        "lockfile": "rust/Cargo.lock",
+        "package": "eventsource-stream",
+        "version": "0.2.3",
+        "only_parents": {"rig-core": "0.31.0"},
+        "only_source": source,
+        "advisories": ["RUSTSEC-2026-0733"],
+        "reason": (
+            "The exact upstream pull request fixes the byte offset and prevents "
+            "the panic."
+        ),
+        "upstream": "https://github.com/jpopesculian/eventsource-stream/pull/10",
+        "expires": "2027-02-14",
+    }
+    policy = gate.read_policy(policy_file(tmp_path, [entry]), TODAY)
+    path = tmp_path / "Cargo.lock"
+    path.write_text(
+        '[[package]]\nname="rig-core"\nversion="0.31.0"\n'
+        'dependencies=["eventsource-stream"]\n'
+        '[[package]]\nname="eventsource-stream"\nversion="0.2.3"\n'
+        'source="' + source + '"\n'
+    )
+    gate.validate_parent_conditions(policy, path)
+    path.write_text(path.read_text().replace('version="0.31.0"', 'version="0.32.0"'))
+    with pytest.raises(gate.AuditError, match="parent conditions"):
+        gate.validate_parent_conditions(policy, path)
+
+
+def test_repository_rust_sse_patch_is_exact_reviewed_commit():
+    root = Path(__file__).resolve().parents[2]
+    lockfile = root / "rust/Cargo.lock"
+    packages = gate.lock_packages(lockfile, "rust/Cargo.lock")
+    assert {"name": "eventsource-stream", "version": "0.2.3"} in packages
+    source = gate.REVIEWED_CARGO_GIT_SOURCES[("eventsource-stream", "0.2.3")]
+    locked = gate.tomllib.loads(lockfile.read_text())["package"]
+    matches = [
+        package
+        for package in locked
+        if package["name"] == "eventsource-stream" and package["version"] == "0.2.3"
+    ]
+    assert len(matches) == 1
+    assert matches[0]["source"] == source
+    gate.validate_parent_conditions(
+        [
+            {
+                "package": "eventsource-stream",
+                "version": "0.2.3",
+                "only_parents": {"rig-core": "0.31.0"},
+                "only_source": source,
+            }
+        ],
+        lockfile,
+    )

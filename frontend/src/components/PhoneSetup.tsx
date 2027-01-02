@@ -27,6 +27,26 @@ export function useGemma(): GemmaState | null {
   return gemma;
 }
 
+/** Android DownloadManager reason codes, translated into useful next steps. */
+function gemmaDownloadReason(code?: number): string {
+  switch (code) {
+    case 1: return 'Android is retrying the connection.';
+    case 2: return 'Android is waiting for a network connection. Check that Wi-Fi or mobile data is connected.';
+    case 3: return 'Android queued this large file for Wi-Fi. Roohu now allows this user-requested download on metered connections too; cancel and restart if it remains queued.';
+    case 1000: return 'Android reported an unknown download error. Cancel and try again.';
+    case 1001: return 'Android could not write the model file. Check storage permission and free space.';
+    case 1002: return 'The model server rejected the download request.';
+    case 1004: return 'The connection was interrupted while receiving model data.';
+    case 1005: return 'The model server redirected too many times.';
+    case 1006: return 'There is not enough free storage for the model.';
+    case 1007: return 'Android could not find the download storage.';
+    case 1008: return 'Android could not resume the download. Cancel and retry.';
+    case 1009: return 'A model file already exists. Cancel the old download and retry.';
+    case 1010: return 'Android blocked this download.';
+    default: return code ? `Android download error ${code}.` : '';
+  }
+}
+
 /** First run on the phone: three ways, none needs the others. Later the same steps are pages in Settings. */
 export function PhoneSetup(p: { link: PhoneLink; step: SetupStep; onStep: (s: SetupStep) => void; onSave: (l: PhoneLink) => void; onScan: () => void; onClose: () => void }) {
   const { link, step, onStep: setStep } = p;
@@ -195,29 +215,41 @@ export function KeyStep({ link, onSave }: { link: PhoneLink; onSave: (l: PhoneLi
 
 export function GemmaStep({ link, gemma, onSave, onDone }: { link: PhoneLink; gemma: GemmaState | null; onSave: (l: PhoneLink) => void; onDone?: () => void }) {
   const [note, setNote] = useState('');
+  const [choice, setChoice] = useState<'gemma4' | 'gemma3-1b'>('gemma4');
   const s = gemma?.state ?? 'none';
   const pct = Math.min(100, Math.round((gemma?.done ?? 0) * 100));
-  const get = () => (setNote(''), void gemmaGet().catch((e) => setNote(errorText(e))));
+  const reason = gemmaDownloadReason(gemma?.downloadReason);
+  const diagnostic = gemma?.downloadError || (gemma?.downloadReason == null ? reason : `${reason || 'Android download reason'} (code ${gemma.downloadReason}, status ${gemma.downloadStatus ?? 'unknown'})`);
+  const get = (model: 'gemma4' | 'gemma3-1b') => (setNote(''), void gemmaGet(model).catch((e) => setNote(errorText(e))));
   return (
     <>
-      <p>Google’s free AI runs inside your phone. It answers and sees pictures without internet, and nothing you say leaves the phone. Cloud keys are smarter and easier on the battery.</p>
+      <p>Choose a local AI model. Both run offline after download. Nothing you say leaves the phone. Cloud keys are usually smarter and easier on storage.</p>
       {gemma?.lowMemory && s !== 'ready' && <p className="pu-warn">This phone has less than 6 GB of memory, so Gemma may be very slow or close by itself. A free key works better here.</p>}
       {(s === 'none' || s === 'failed') && (
         <>
-          {s === 'failed' && !note && <p role="status">The download didn’t finish. Try again.</p>}
-          <button className="jv-reset jv-go" onClick={get}>Download (2.5 GB, on Wi‑Fi)</button>
+          {s === 'failed' && !note && <p role="status">The download didn’t finish. {diagnostic || 'Check Wi-Fi and free storage, then try again.'}</p>}
+          <button className={choice === 'gemma4' ? 'jv-reset jv-go' : 'jv-reset'} onClick={() => setChoice('gemma4')}>Gemma 4 E2B · 2.5 GB · text + pictures</button>
+          <button className={choice === 'gemma3-1b' ? 'jv-reset jv-go' : 'jv-reset'} onClick={() => setChoice('gemma3-1b')}>Gemma 3 1B · 584 MB · text only</button>
+          <button className="jv-reset jv-go" onClick={() => get(choice)}>Download selected model</button>
         </>
       )}
       {(s === 'loading' || s === 'waiting' || s === 'checking') && (
         <>
           <progress max={100} value={s === 'checking' ? 100 : pct} aria-label="Gemma download" />
           <p role="status">
-            {s === 'checking' ? 'Checking the download…' : s === 'waiting' ? `Waiting for Wi‑Fi (${pct}%)` : `${pct}%. You can leave Roohu, it goes on.`}
+            {s === 'checking' ? 'Checking the download…' : s === 'waiting' ? `Waiting for a network (${pct}%). ${diagnostic}` : `${pct}%. ${(gemma?.downloadedBytes != null ? (gemma.downloadedBytes / 1_000_000).toFixed(1) : '0.0')} / ${((gemma?.totalBytes ?? 0) / 1_000_000).toFixed(1)} MB downloaded. Keep Roohu open while it downloads.`}
           </p>
         </>
       )}
       {s === 'ready' && (
         <>
+          <p role="status">{gemma?.model === 'gemma3-1b' ? 'Gemma 3 1B is downloaded. It understands text, not pictures.' : 'Gemma 4 E2B is downloaded. It can accept pictures, but screen-control vision is a separate feature.'}</p>
+          {gemma?.engineStatus === 'loaded_gpu' && <p role="status">Offline engine loaded on the graphics chip.</p>}
+          {gemma?.engineStatus === 'loaded_cpu' && <p role="status">Offline engine loaded on the processor.</p>}
+          {gemma?.engineStatus === 'loading' && <p role="status">Loading the offline engine…</p>}
+          {gemma?.engineStatus === 'failed' && <p className="pu-warn" role="alert">The model file is downloaded, but the AI engine could not load it: {gemma.engineError || 'Unknown engine error'}</p>}
+          {(!gemma?.engineStatus || gemma.engineStatus === 'not_loaded') && <p>Engine not tested yet. Roohu will check it when you send your first offline message.</p>}
+          <button className="jv-reset" onClick={() => get(gemma?.model === 'gemma3-1b' ? 'gemma4' : 'gemma3-1b')}>Download {gemma?.model === 'gemma3-1b' ? 'Gemma 4 E2B (2.5 GB)' : 'Gemma 3 1B (584 MB)'} instead</button>
           <label className="pu-check">
             <input type="checkbox" checked={link.gemmaFirst} onChange={(e) => onSave({ ...link, gemmaFirst: e.target.checked })} />
             <span><b>Always use Gemma first</b><small>Off: Gemma steps in when there is no internet or no key.</small></span>

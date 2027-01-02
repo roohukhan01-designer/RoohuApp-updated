@@ -5,6 +5,7 @@ import android.accessibilityservice.GestureDescription
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Path
 import android.graphics.PixelFormat
@@ -16,6 +17,9 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.util.Base64
+import android.util.Log
+import android.view.Display
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.WindowManager
@@ -25,9 +29,11 @@ import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.SynchronousQueue
 import java.util.concurrent.TimeUnit
 import org.json.JSONArray
@@ -79,25 +85,39 @@ class PilotService : AccessibilityService() {
         stopped = why
         answers.offer(false)
         hangUp()
+        BrainPlugin.active?.stopPilot()
     }
 
     private fun hangUp() = calls.toList().forEach { c -> Thread { c.disconnect() }.start() }
 
     /** Does the request, off the main thread. Returns what to tell the user. */
-    fun fly(request: String, routes: List<PilotRoute>): String {
+    fun fly(request: String, routes: List<PilotRoute>, local: Boolean = false): String {
         synchronized(this) {
             if (running) return "I'm already driving. Press STOP first."
             running = true
             stopped = ""
         }
-        val said = try { drive(request, routes.toMutableList()) } catch (e: Stopped) { e.message!! } catch (_: Exception) { "Pilot hit a problem, so I stopped." }
+        val said = try { drive(request, routes.toMutableList(), local) } catch (e: Stopped) { e.message!! } catch (e: Exception) { e.message?.takeIf { it.isNotBlank() } ?: "Pilot hit a problem, so I stopped." }
         running = false
         show(said, null)
         main.postDelayed({ if (!running) hide() }, 8000)
         return said
     }
 
-    private fun drive(request: String, routes: MutableList<PilotRoute>): String {
+    /** Capture the current screen only after an explicit user request; never save it to disk. */
+    fun captureForGemma(): String {
+        synchronized(this) {
+            if (running) throw Stopped("Pilot is busy. Press STOP before asking me to inspect the screen.")
+            stopped = ""
+        }
+        check()
+        val screen = read()
+        if (screen.pkg.isBlank()) throw Stopped("I couldn't identify the current app.")
+        return screenshotBase64(screen)
+            ?: throw Stopped("Screen capture is blocked or unavailable. Unlock the phone and close protected screens.")
+    }
+
+    private fun drive(request: String, routes: MutableList<PilotRoute>, local: Boolean): String {
         val did = ArrayList<String>()
         var last = ""
         var same = 0
@@ -116,8 +136,10 @@ class PilotService : AccessibilityService() {
                 // Nothing at all from the start: an app update can leave Android's switch on but dead.
                 return if (did.isEmpty() && screen.pkg.isEmpty()) "Android isn't showing me your screen. In its Accessibility settings, switch Roohu Pilot off and on again."
                 else "I can't see this screen, Android keeps it private. Please do this part yourself."
+            show("Reading screen (shared with your AI)", listOf("STOP"))
+            val picture = screenshotBase64(screen)
             show("Thinking", listOf("STOP"))
-            val reply = ask(routes, "Request: $request\n\nDone so far:\n${did.takeLast(12).joinToString("\n").ifEmpty { "(nothing yet)" }}\n\nScreen now:\n${screen.text}")
+            val reply = ask(routes, "Request: $request\n\nDone so far:\n${did.takeLast(12).joinToString("\n").ifEmpty { "(nothing yet)" }}\n\nScreen now:\n${screen.text}", picture, local)
             if (BuildConfig.DEBUG) android.util.Log.d("UltronPilot", "SCREEN\n${screen.text}\nREPLY\n$reply") // never in a release: screens hold personal text
             var acted = false
             for (line in PilotRules.commands(reply)) {
@@ -126,12 +148,15 @@ class PilotService : AccessibilityService() {
                 // Claimed right after acting: look at the result first.
                 if (step.cmd == "done") {
                     if (acted) break
-                    val missing = PilotRules.unproved(step.text, screen.text) ?: return step.text
-                    if (doubted) return "${step.text.trimEnd('.')}. But I can't see $missing on the screen, so please check."
+                    if (PilotRules.completionEvidence(step.text, screen.text)) return step.text
+                    if (doubted) return "I couldn't verify that the task is finished from the screen. Please check the app."
                     doubted = true
-                    did.add("done -> NOT accepted: the screen doesn't show $missing. Read what it shows, and do it again if it's wrong")
+                    did.add("done -> NOT accepted: the current screen does not visibly prove the claimed result. Inspect the screen and continue, or explain what is blocked.")
                     acted = true
                     break
+                }
+                if (step.cmd == "open" && !PilotRules.openAllowed(request, step.text)) {
+                    return "I didn't open ${step.text} because you didn't ask for that app. Tell me which app you want me to use."
                 }
                 if (step.cmd == "open" && did.any { it.startsWith("${line.trim()} -> $NO_APP") }) return "There is no app called ${step.text} on this phone."
                 // The same step on the same screen, three times: it isn't working.
@@ -373,8 +398,75 @@ class PilotService : AccessibilityService() {
         check()
     }
 
+    // ------------------------------------------------------------- screenshot
+    /**
+     * API 30+ accessibility screenshots. Only captured during an explicit Pilot task.
+     * Skip password fields; Android also rejects secure windows. The image is resized
+     * and sent only to the selected vision-capable AI routes, never stored on disk.
+     */
+    private fun screenshotBase64(screen: Screen): String? {
+        if (android.os.Build.VERSION.SDK_INT < 30 || screen.items.any { it.node.isPassword }) return null
+        val finished = CountDownLatch(1)
+        var encoded: String? = null
+        try {
+            takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+                override fun onSuccess(screenshot: ScreenshotResult) {
+                    val hardware = screenshot.hardwareBuffer
+                    try {
+                        // The foreground app can change between read() and Android's async
+                        // screenshot callback. Re-check it here so a transition into a
+                        // blocked app cannot leak its pixels to the model.
+                        val activePackages = windows
+                            .filter { it.isActive && it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+                            .mapNotNull { it.root?.packageName?.toString() }
+                        if (!PilotRules.screenshotAllowed(screen.pkg, activePackages) { pkg ->
+                                PilotRules.blocked(pkg, runCatching { appName(pkg) }.getOrDefault(pkg))
+                            }) {
+                            Log.w("RoohuPilot", "Screen changed or became private; skipping screenshot")
+                            return
+                        }
+                        val bitmap = Bitmap.wrapHardwareBuffer(hardware, screenshot.colorSpace) ?: return
+                        val scale = minOf(1f, 1024f / maxOf(bitmap.width, bitmap.height))
+                        val scaled = if (scale < 1f) Bitmap.createScaledBitmap(
+                            bitmap,
+                            (bitmap.width * scale).toInt().coerceAtLeast(1),
+                            (bitmap.height * scale).toInt().coerceAtLeast(1),
+                            true,
+                        ) else bitmap
+                        ByteArrayOutputStream().use { out ->
+                            scaled.compress(Bitmap.CompressFormat.JPEG, 65, out)
+                            encoded = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+                        }
+                        if (scaled !== bitmap) scaled.recycle()
+                        bitmap.recycle()
+                    } catch (e: Exception) {
+                        Log.w("RoohuPilot", "Could not prepare screen image", e)
+                    } finally {
+                        hardware.close()
+                        finished.countDown()
+                    }
+                }
+
+                override fun onFailure(errorCode: Int) {
+                    Log.w("RoohuPilot", "Android blocked screen capture: $errorCode")
+                    finished.countDown()
+                }
+            })
+            if (!finished.await(4, TimeUnit.SECONDS)) return null
+        } catch (e: Exception) {
+            Log.w("RoohuPilot", "Screen capture unavailable", e)
+            return null
+        }
+        return encoded
+    }
+
     // --------------------------------------------------------------- asking
-    private fun ask(routes: MutableList<PilotRoute>, user: String): String {
+    private fun ask(routes: MutableList<PilotRoute>, user: String, image: String?, local: Boolean): String {
+        if (local) {
+            check()
+            val brain = BrainPlugin.active ?: throw Stopped("The offline Gemma engine is not ready.")
+            return brain.answerPilot(PilotRules.PROMPT, user, image)
+        }
         refused = 0
         val said = PilotRules.quickest(routes, 6_000, { check(); SystemClock.sleep(2_000) }) { r ->
             check()
@@ -389,7 +481,12 @@ class PilotService : AccessibilityService() {
                 c.doOutput = true
                 c.setRequestProperty("Content-Type", "application/json")
                 c.setRequestProperty("Authorization", "Bearer ${r.key}")
-                val messages = JSONArray().put(JSONObject().put("role", "system").put("content", PilotRules.PROMPT)).put(JSONObject().put("role", "user").put("content", user))
+                val userContent: Any = if (image.isNullOrBlank()) user else JSONArray()
+                    .put(JSONObject().put("type", "text").put("text", user))
+                    .put(JSONObject().put("type", "image_url").put("image_url", JSONObject().put("url", "data:image/jpeg;base64,$image")))
+                val messages = JSONArray()
+                    .put(JSONObject().put("role", "system").put("content", PilotRules.PROMPT))
+                    .put(JSONObject().put("role", "user").put("content", userContent))
                 val body = JSONObject(r.body.toString()).put("messages", messages).put("stream", false)
                 c.outputStream.use { it.write(body.toString().toByteArray()) }
                 if (c.responseCode != 200) { refused = c.responseCode; return@quickest null }

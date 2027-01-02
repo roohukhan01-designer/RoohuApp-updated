@@ -110,6 +110,17 @@ class PilotRulesTest {
         for (said in listOf("open camera settings", "open the door", "like the post in Instagram", "open Instagrammer", "scroll down", "")) assertNull(said, app(said))
     }
 
+    @Test fun onlyOpensAppsThatMatchTheUsersRequest() {
+        assertFalse(PilotRules.openAllowed("play any song", "Spotify"))
+        assertFalse(PilotRules.openAllowed("play music", "YouTube Music"))
+        assertTrue(PilotRules.openAllowed("play any song on Spotify", "Spotify"))
+        assertFalse(PilotRules.openAllowed("play any song", "WhatsApp"))
+        assertTrue(PilotRules.openAllowed("open WhatsApp", "WhatsApp"))
+        assertTrue(PilotRules.openAllowed("navigate to Lahore Fort", "Google Maps"))
+        assertTrue(PilotRules.openAllowed("search the web for weather", "Chrome"))
+        assertFalse(PilotRules.openAllowed("write a poem", "WhatsApp"))
+    }
+
     @Test fun aSlowAiStillCounts() {
         assertEquals("slow", PilotRules.quickest(mutableListOf("slow", "broken"), 50, { error("no pause") }) { r -> if (r == "broken") error("away") else { Thread.sleep(300); r } })
     }
@@ -118,6 +129,24 @@ class PilotRulesTest {
         assertTrue("limit" in PilotRules.silent(429))
         assertTrue("key" in PilotRules.silent(401))
         assertTrue("Try again" in PilotRules.silent(503))
+    }
+
+    @Test fun screenshotsRequireTheSameSafeForegroundApp() {
+        val safe: (String) -> Boolean = { it == "com.bank.app" || it == "com.password.app" }
+        assertTrue(PilotRules.screenshotAllowed("com.music.app", listOf("com.music.app"), safe))
+        assertFalse(PilotRules.screenshotAllowed("com.music.app", listOf("com.password.app"), safe))
+        assertFalse(PilotRules.screenshotAllowed("com.music.app", listOf("com.music.app", "com.bank.app"), safe))
+        assertFalse(PilotRules.screenshotAllowed("com.music.app", emptyList(), safe))
+        assertFalse(PilotRules.screenshotAllowed("", listOf("com.music.app"), safe))
+    }
+
+    @Test fun completionNeedsVisibleEvidence() {
+        assertTrue(PilotRules.completionEvidence("Settings is open.", "App: Settings\ntext \"Settings\""))
+        assertTrue(PilotRules.completionEvidence("Wi-Fi is enabled.", "switch \"Wi-Fi\" on"))
+        assertTrue(PilotRules.completionEvidence("The result is 1360.", "text \"= 1360\""))
+        assertFalse(PilotRules.completionEvidence("Liked 2 posts.", "text \"Photogram\""))
+        assertFalse(PilotRules.completionEvidence("Everything is done.", ""))
+        assertFalse(PilotRules.completionEvidence("The result is 9.", "button \"9\""))
     }
 
     @Test fun aResultMustBeOnTheScreen() {

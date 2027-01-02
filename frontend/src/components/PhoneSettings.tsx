@@ -41,7 +41,7 @@ const LANGS: Record<Settings['lang'], string> = {
 };
 type LookId = Settings['orb'] | 'humanoid';
 const LOOKS: [LookId, string, string][] = [
-  ['neural', 'Neural orb', 'The red orb that reacts to everything. Roohu’s own'],
+  ['neural', 'Neural orb', 'Roohu’s responsive neural core'],
   ['classic', 'Web orb', 'A glowing web. Lighter, for older phones'],
   ['humanoid', 'Humanoid', 'The hologram, full screen'],
 ];
@@ -50,7 +50,7 @@ const HELP: [title: string, text: string, say?: string][] = [
   ['Talk to it', 'Tap the orb and speak, or type below.', 'What’s the weather in Pune?'],
   ['Quick commands', 'Alarms, timers, music, volume, calls and opening apps work at once, without an AI key.', 'Set a timer for 10 minutes'],
   ['Show it something', 'Tap the camera, point it at a menu, a plant or a page, and ask.', 'Translate this'],
-  ['Let it use your apps', 'Tap the crosshair and say the task. Pilot asks before it posts, sends, buys or deletes, and STOP ends it.', 'Open the calculator and work out 5 plus 4'],
+  ['Let it use your apps', 'Tap the crosshair and say the task. Roohu Drive asks before it posts, sends, buys or deletes, and STOP ends it.', 'Open the calculator and work out 5 plus 4'],
   ['Memory', 'It keeps what you tell it on this phone.', 'Remember that I park on level 3'],
   ['Change the look', 'Tap the figure at the top, or say it.', 'Humanoid mode'],
   ['With your PC', 'When it’s linked, your PC gets the commands. Add “on my phone” to do them here.', 'Set an alarm for 7 on my phone'],
@@ -113,6 +113,7 @@ export function PhoneSettings(p: Props) {
               <Row icon={AudioLines} name="Voice and language" now={`${voiceName}, ${LANGS[s.lang]}`} onClick={() => go('voice')} />
               <Row icon={MessageSquareText} name="Conversation" now={`${s.replyStyle === 'short' ? 'Short' : 'Detailed'} replies${s.callMe ? `, calls you ${s.callMe}` : ''}`} onClick={() => go('talk')} />
               <Row icon={Palette} name="Look and theme" now={`${LOOKS.find(([l]) => l === lookOf(s))?.[1]}, ${p.accents[s.accent].label}`} onClick={() => go('look')} />
+              <Row icon={MessageSquareText} name="Support Roohu" now="Support information and supporter key" onClick={() => go('support')} />
             </Card>
             <Card>
               <Row icon={CircleHelp} name="About and help" now={found ? `Version ${found} is ready for you` : `Version ${version}`} dot={!!found} onClick={() => go('about')} />
@@ -247,6 +248,12 @@ export function PhoneSettings(p: Props) {
               <Row name="What’s new" now="What changed in each version" onClick={() => go('notes')} />
               <Row name="What you can say" now="Examples for everything Roohu does" onClick={() => go('help')} />
             </Card>
+            <Links from={[
+              ['problem', 'Report a problem', 'Tell us what went wrong'],
+              ['privacy', 'Privacy', 'How Roohu handles your data'],
+              ['star', 'Source code', 'Open the Roohu project'],
+              ['credits', 'Open-source notices', 'Licences and required attributions'],
+            ]} />
             <Reset onReset={p.onReset} />
           </>
         )}
@@ -360,7 +367,8 @@ function Support({ supporter, onKey }: { supporter: Props['supporter']; onKey: P
   const [bad, setBad] = useState(false);
   return (
     <>
-      <p className="jv-hint">Roohu is free and open source. A small tip pays for the time that goes into it.</p>
+      <p className="jv-hint">Need help with Roohu? Call <a href="tel:03130946291">03130946291</a>.</p>
+      <p className="jv-hint">Roohu is free and open source. Your support helps maintain the project.</p>
       {supporter ? (
         <p className="jv-hint">Thank you, {supporter.who}. New features reach you first{supporter.exp < '2090' ? `, until ${supporter.exp}` : ''}.</p>
       ) : (
@@ -381,12 +389,12 @@ function Support({ supporter, onKey }: { supporter: Props['supporter']; onKey: P
 
 const CSS = `
 .jv-phone .jv-drawer.ps{position:fixed;inset:0;z-index:10;display:block;color-scheme:dark;padding-top:0;animation:ps-in .22s cubic-bezier(.2,.8,.2,1)}
-.ps-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;max-width:640px;margin:0 auto;padding:max(env(safe-area-inset-top),36px) 0 14px;background:#0d0404}
+.ps-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;max-width:640px;margin:0 auto;padding:max(env(safe-area-inset-top),36px) 0 14px;background:#101116}
 .ps-head .ph-ico{flex:none;margin-left:-10px}
 .jv-phone .ps-head h2{flex:1;min-width:0;line-height:1.15;outline:none;overflow-wrap:anywhere}
 .ps-page{display:flex;flex-direction:column;gap:22px;max-width:640px;margin:0 auto;padding-top:6px;animation:ps-in .22s cubic-bezier(.2,.8,.2,1)}
 @keyframes ps-in{from{opacity:0;transform:translateX(24px)}}
-.ps-card{overflow:hidden;border:1px solid var(--edge);border-radius:24px;background:#1d0b0b}
+.ps-card{overflow:hidden;border:1px solid var(--edge);border-radius:24px;background:#191b24}
 .ps-card>*+*{border-top:1px solid var(--edge)}
 .jv-phone .jv-drawer .ps-row{display:flex;flex-direction:row;align-items:center;gap:18px;width:100%;min-height:72px;padding:12px 18px;border-width:0;background:none;color:var(--text);text-align:left;font:400 16px/1.35 "Geist Variable",sans-serif}
 .ps-card>.ps-row+.ps-row{border-top:1px solid var(--edge)!important}

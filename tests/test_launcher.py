@@ -129,9 +129,7 @@ def test_follow_succeeds_once_the_server_and_mic_are_up(tmp_path, monkeypatch):
 
 def test_follow_fails_on_the_apps_error(tmp_path, monkeypatch):
     log = tmp_path / "desktop.log"
-    log.write_text(
-        line("ERROR", "Roohu isn't running: The Roohu server didn't start")
-    )
+    log.write_text(line("ERROR", "Roohu isn't running: The Roohu server didn't start"))
     monkeypatch.setattr(launcher, "server_up", lambda port=8000: False)
     assert launcher.follow(Proc(), log, 0) is False
 

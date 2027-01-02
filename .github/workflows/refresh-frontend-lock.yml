@@ -1,0 +1,48 @@
+name: Refresh frontend npm lockfile
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [roohu/brand-identity]
+    paths:
+      - 'frontend/package.json'
+      - '.github/workflows/refresh-frontend-lock.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Use the reviewed npm toolchain
+        run: npm install --global npm@11.19.0
+      - name: Regenerate lockfile from patched dependency overrides
+        run: npm install --package-lock-only --ignore-scripts --no-audit
+      - name: Verify clean reproducible install
+        run: npm ci
+      - name: Print complete remaining audit findings
+        run: |
+          npm audit --json > "$RUNNER_TEMP/frontend-audit.json" || true
+          cat "$RUNNER_TEMP/frontend-audit.json"
+      - name: Commit updated lockfile
+        working-directory: .
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add frontend/package-lock.json
+          if git diff --cached --quiet; then
+            echo "package-lock.json already matches package.json."
+          else
+            git commit -m "chore(security): refresh frontend npm lockfile"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi

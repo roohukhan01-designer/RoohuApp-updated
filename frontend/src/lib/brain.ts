@@ -14,7 +14,7 @@ export type Provider = 'nvidia' | 'openrouter' | 'google' | 'claude' | 'openai';
 export type Paid = 'claude' | 'openai' | 'other';
 export const FREE: Provider[] = ['nvidia', 'openrouter', 'google'];
 export type AiKeys = VaultPcKeys;
-export type Route = { name: string; url: string; key: string; body: Record<string, unknown> } | { name: 'Gemma' };
+export type Route = { name: string; url: string; key: string; body: Record<string, unknown>; vision: boolean } | { name: 'Gemma' };
 
 // Checked 2026-12-21. The free ones are tried in this order. `sees`: the ones for pictures.
 // reasoning_effort none: answer now instead of thinking silently first.
@@ -33,7 +33,7 @@ const CLOUDS: Record<Provider, { name: string; base: string; text: string[]; see
     base: 'https://openrouter.ai/api/v1',
     text: ['nvidia/nemotron-3.5-lightning:free', 'z-ai/glm-5.3:free'],
     sees: ['google/gemma-4-26b-a4b-it:free', 'google/gemma-4-31b-it:free', 'nvidia/nemotron-3.5-super-vl:free'],
-    drives: ['nvidia/nemotron-3.5-super-vl:free', 'z-ai/glm-5.3:free'],
+    drives: ['nvidia/nemotron-3.5-super-vl:free'],
     more: { reasoning_effort: 'none' },
   },
   google: {
@@ -119,7 +119,7 @@ export const cloudNames = (link: PhoneLink, pc: AiKeys = pcKeys()): string[] => 
 /** Everything that may answer, in the order to try it. Your own key wins over the PC's. Never a paid AI you didn't switch on. */
 export function routes(link: PhoneLink, pc: AiKeys, messages: Msg[], image: string | null, gemma: boolean, extra: object = {}, pilot = false): Route[] {
   const cloud: Route[] = [];
-  const add = (name: string, o: Other, more: object = {}) => {
+  const add = (name: string, o: Other, more: object = {}, vision = false) => {
     const body: Record<string, unknown> = { ...extra, ...more, model: o.model, messages: withImage(messages, image) };
     if (/^https:\/\/api\.(anthropic|openai)\.com\//.test(o.base)) {
       // Their new models refuse a temperature, and count silent thinking as length.
@@ -127,17 +127,17 @@ export function routes(link: PhoneLink, pc: AiKeys, messages: Msg[], image: stri
       delete body.max_tokens;
       body.max_completion_tokens = 2000;
     }
-    cloud.push({ name, key: o.key, url: `${o.base.replace(/\/+$/, '')}/chat/completions`, body });
+    cloud.push({ name, key: o.key, url: `${o.base.replace(/\/+$/, '')}/chat/completions`, body, vision });
   };
-  if (link.paid === 'other') {
+  if (!pilot && link.paid === 'other') {
     if (link.cloudKey) add('Your AI', { base: link.cloudBase, key: link.cloudKey, model: link.cloudModel });
     else if (pc.other) add('Your PC’s AI', pc.other);
   }
   const free = FREE.filter((p) => !link.off.includes(p));
   for (const p of link.paid && link.paid !== 'other' ? [link.paid, ...free] : free) {
     const key = link[p] || pc[p];
-    const models = (pilot && CLOUDS[p].drives) || (image ? CLOUDS[p].sees : CLOUDS[p].text);
-    if (key) for (const model of models) add(CLOUDS[p].name, { base: CLOUDS[p].base, key, model }, CLOUDS[p].more);
+    const models = pilot ? (CLOUDS[p].drives ?? []) : image ? CLOUDS[p].sees : CLOUDS[p].text;
+    if (key) for (const model of models) add(CLOUDS[p].name, { base: CLOUDS[p].base, key, model }, CLOUDS[p].more, pilot || CLOUDS[p].sees.includes(model));
   }
   if (!gemma) return cloud;
   return link.gemmaFirst ? [{ name: 'Gemma' }, ...cloud] : [...cloud, { name: 'Gemma' }];
@@ -192,7 +192,7 @@ async function* native(command: string, args: object, signal: AbortSignal): Asyn
   }
 }
 
-const NO_CORS = /^https:\/\/(integrate\.api\.nvidia\.com|api\.anthropic\.com|api\.z\.ai)\//; // refuse web pages
+const NO_CORS = /^https:\/\/(integrate\.api\.nvidia\.com|api\.anthropic\.com|api\.z\.ai|openrouter\.ai|generativelanguage\.googleapis\.com|api\.openai\.com)\//; // use the native HTTPS bridge on Android; refuse web pages
 
 async function* web(url: string, key: string, body: string, signal: AbortSignal): AsyncGenerator<string> {
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body, signal });
@@ -208,12 +208,19 @@ async function* web(url: string, key: string, body: string, signal: AbortSignal)
   }
 }
 
-/** Gemma's request: the rules, the talk so far (its memory is small: the last 8 lines), the question. */
+/** Gemma's request: rules, recent conversation, and the current question. Keep context bounded for small phones. */
 export function gemmaArgs(messages: Msg[], image: string | null) {
   const talk = messages.filter((m) => m.role !== 'system');
+  let budget = 6000;
+  const turns = talk.slice(-13, -1).reverse().flatMap((m) => {
+    if (budget <= 0) return [];
+    const text = m.content.slice(-Math.min(1200, budget));
+    budget -= text.length;
+    return [{ role: m.role, text }];
+  }).reverse();
   return {
     system: messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n'),
-    turns: talk.slice(-9, -1).map((m) => ({ role: m.role, text: m.content })),
+    turns,
     ask: talk[talk.length - 1]?.content ?? '',
     image: image ? image.slice(image.indexOf(',') + 1) : '',
   };
@@ -271,16 +278,20 @@ export async function tryKey(link: PhoneLink, p: Provider, key: string): Promise
 }
 
 // ---------------------------------------------------------------------- gemma
-export type GemmaState = { state: 'none' | 'loading' | 'waiting' | 'checking' | 'ready' | 'failed'; done: number; lowMemory: boolean };
+export type GemmaState = { state: 'none' | 'loading' | 'waiting' | 'checking' | 'ready' | 'failed'; done: number; lowMemory: boolean; engineStatus?: 'not_loaded' | 'loading' | 'loaded_gpu' | 'loaded_cpu' | 'failed'; engineError?: string; downloadReason?: number; downloadStatus?: number; downloadError?: string; downloadedBytes?: number; totalBytes?: number; model?: 'gemma4' | 'gemma3-1b' };
 export const gemmaState = (): Promise<GemmaState> =>
   invoke<GemmaState>('plugin:ultronbrain|gemmastatus').catch(() => ({ state: 'none', done: 0, lowMemory: false }) as GemmaState);
+
+/** A local image request needs the vision-capable Gemma 4 model, never Gemma 3 1B. */
+export const gemmaCanAnswer = (state: GemmaState, image: string | null): boolean =>
+  state.state === 'ready' && (!image || state.model === 'gemma4');
 /** Load Gemma before you ask, when it is the one that will answer. */
 export async function warmGemma(link: PhoneLink): Promise<void> {
   const g = await gemmaState();
   if (g.state !== 'ready' || g.lowMemory) return;
   if (link.gemmaFirst || !navigator.onLine || !cloudNames(link).length) await invoke('plugin:ultronbrain|gemmawarm').catch(() => undefined);
 }
-export const gemmaGet = (): Promise<void> => invoke('plugin:ultronbrain|gemmaget');
+export const gemmaGet = (model: 'gemma4' | 'gemma3-1b' = 'gemma4'): Promise<void> => invoke('plugin:ultronbrain|gemmaget', { model });
 export const gemmaDelete = (): Promise<void> => invoke('plugin:ultronbrain|gemmadelete');
 export const openKeyPage = (page: Provider | 'star' | 'problem' | 'releases' | 'privacy' | 'credits'): Promise<void> => invoke('plugin:ultronbrain|open', { page });
 export const pasteKey = async (): Promise<string> => (await invoke<{ text?: string }>('plugin:ultronbrain|paste')).text ?? '';

@@ -7,7 +7,7 @@ from importlib.metadata import version as _pkg_version
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from ultron.sdk import MemoryHandle, SystemBuilder, Roohu, UltronSystem
+    from ultron.sdk import MemoryHandle, Roohu, SystemBuilder, UltronSystem
 
 try:
     __version__ = _pkg_version("openjarvis")

@@ -330,7 +330,7 @@ const smooth = (x: number) => {
   return x * x * x * (x * (6 * x - 15) + 10);
 };
 
-/** YIQ hue angle of a colour, used to turn the red orb toward the HUD accent. */
+/** YIQ hue angle of a colour, used to turn the Roohu orb toward the selected accent. */
 export function hueAngle(hex: string): number {
   const n = parseInt(hex.replace('#', '').slice(0, 6), 16);
   const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
@@ -338,7 +338,7 @@ export function hueAngle(hex: string): number {
   const q = 0.211 * r - 0.523 * g + 0.312 * b;
   return Math.atan2(q, i);
 }
-const ULTRON_RED_HUE = hueAngle('#ff2a1f');
+const ROOHU_BASE_HUE = hueAngle('#9b83ff');
 
 type Target = { fb: WebGLFramebuffer; tex: WebGLTexture; w: number; h: number };
 
@@ -708,7 +708,7 @@ export class NeuralOrb {
     bind(0, acc, 'uA');
     bind(1, halfBlur, 'uM');
     bind(2, quarterBlur, 'uW');
-    const turn = hueAngle(f.accent) - ULTRON_RED_HUE;
+    const turn = hueAngle(f.accent) - ROOHU_BASE_HUE;
     const isRed = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) < 0.05;
     this.set(cp, {
       uRes: [S, S], uC: [C, C], uR: R, uSC: SC, uHeat: heat, uBreathe: breathe, uAmp: amp,

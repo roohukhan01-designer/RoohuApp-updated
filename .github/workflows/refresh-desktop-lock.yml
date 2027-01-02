@@ -1,0 +1,55 @@
+name: Refresh desktop Rust lockfile
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [roohu/brand-identity]
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: true
+      - uses: dtolnay/rust-toolchain@1.97.0
+      - name: Regenerate the lockfile from the current desktop manifest
+        run: cargo generate-lockfile --manifest-path frontend/src-tauri/Cargo.toml
+      - name: Reject any remaining vulnerable legacy zbus versions
+        run: |
+          python - <<'PY'
+          import sys
+          import tomllib
+          from pathlib import Path
+          packages = tomllib.loads(Path("frontend/src-tauri/Cargo.lock").read_text())["package"]
+          if not any(p["name"] == "roohu-desktop" for p in packages):
+              print("Cargo.lock does not contain the renamed roohu-desktop package; refusing stale lockfile.", file=sys.stderr)
+              sys.exit(1)
+          zbus = sorted(p["version"] for p in packages if p["name"] == "zbus")
+          print("Locked zbus versions:", zbus)
+          bad = [v for v in zbus if tuple(map(int, v.split(".")[:3])) < (6, 9, 0)]
+          if bad:
+              print("Vulnerable zbus versions remain:", bad, file=sys.stderr)
+              sys.exit(1)
+          if not zbus:
+              print("No zbus dependency was found; refusing to treat this as a verified graph.", file=sys.stderr)
+              sys.exit(1)
+          legacy = sorted({p["name"] for p in packages if p["name"] in {"zvariant", "zvariant_derive", "zbus_names"}})
+          if legacy:
+              print("Unmaintained standalone zbus companion crates remain:", legacy, file=sys.stderr)
+              sys.exit(1)
+          PY
+      - name: Commit the reproducible lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add frontend/src-tauri/Cargo.lock
+          if git diff --cached --quiet; then
+            echo "Cargo.lock already matches the patched dependency graph."
+          else
+            git commit -m "chore(security): refresh desktop Rust lockfile"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi

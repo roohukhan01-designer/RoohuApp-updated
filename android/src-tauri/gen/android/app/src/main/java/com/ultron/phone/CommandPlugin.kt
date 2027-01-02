@@ -1,7 +1,7 @@
 package com.ultron.phone
 
 import android.app.Activity
-import android.app.SearchManager
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -14,7 +14,6 @@ import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
 import android.provider.AlarmClock
-import android.provider.MediaStore
 import android.provider.Settings
 import android.view.KeyEvent
 import app.tauri.annotation.Command
@@ -55,6 +54,7 @@ class LookupArgs {
 class CommandPlugin(private val activity: Activity) : Plugin(activity) {
     private val work = Executors.newSingleThreadExecutor()
     private val audio get() = activity.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private val musicPrefs get() = activity.getSharedPreferences("roohu_music", Context.MODE_PRIVATE)
 
     @Command
     fun run(invoke: Invoke) {
@@ -132,7 +132,8 @@ class CommandPlugin(private val activity: Activity) : Plugin(activity) {
             "I'll remind you ${if (at == null) "in ${span(a.number)}" else "at $at"}: ${a.text}. It's in your clock app."
         }
         "pause" -> if (!audio.isMusicActive) SILENT else { key(KeyEvent.KEYCODE_MEDIA_PAUSE); "Paused." }
-        "play" -> { key(KeyEvent.KEYCODE_MEDIA_PLAY); "Playing." }
+        "play" -> { key(KeyEvent.KEYCODE_MEDIA_PLAY); "Sent a resume request to the current music app." }
+        "resume" -> resumeMusic()
         "next" -> { key(KeyEvent.KEYCODE_MEDIA_NEXT); "Next one." }
         "previous" -> { key(KeyEvent.KEYCODE_MEDIA_PREVIOUS); "The one before." }
         "louder" -> { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI); "Louder." }
@@ -143,6 +144,7 @@ class CommandPlugin(private val activity: Activity) : Plugin(activity) {
         // The dialer opens with the number: you press call.
         "call" -> if (!Regex("""\+?\d{3,15}""").matches(a.text)) null else { go(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", a.text, null))); "Press call when you're ready." }
         "playthis" -> play(a.text.take(100), a.app)
+        "musicchoice" -> chooseMusic(a.text.take(100).ifBlank { "popular songs" }, a.app)
         else -> null
     }
 
@@ -268,24 +270,98 @@ class CommandPlugin(private val activity: Activity) : Plugin(activity) {
         return "Your battery is at ${b.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)} percent${if (b.isCharging) ", and charging" else ""}."
     }
 
-    /** Your music app plays it; without one that takes a search, YouTube shows it. */
+    /** Ask once whether a generic music request means a file on this phone or online music. */
+    private fun chooseMusic(query: String = "popular songs", app: String? = null): String {
+        // If the user named a service, go straight to its search instead of asking again.
+        if (!app.isNullOrBlank()) {
+            return play(query, app) ?: "I couldn't open $app. Check that it is installed."
+        }
+        Handler(Looper.getMainLooper()).post {
+            AlertDialog.Builder(activity)
+                .setTitle("Where should I find your song?")
+                .setItems(arrayOf("Phone storage", "Spotify", "YouTube Music", "YouTube")) { _, choice ->
+                    if (choice == 0) {
+                        musicPrefs.edit().putString("app", "phone").putString("query", query).apply()
+                        val pick = Intent(Intent.ACTION_GET_CONTENT).apply { type = "audio/*" }
+                        try {
+                            go(Intent.createChooser(pick, "Choose a song"))
+                        } catch (_: ActivityNotFoundException) {
+                            go(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { type = "audio/*"; addCategory(Intent.CATEGORY_OPENABLE) })
+                        }
+                    } else {
+                        val app = when (choice) { 1 -> "spotify"; 2 -> "youtube_music"; else -> "youtube" }
+                        val opened = play(query, app)
+                        if (opened == null || opened.contains("isn't installed")) {
+                            android.widget.Toast.makeText(activity, opened ?: "Couldn't open that music app.", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+                .setNegativeButton("Cancel", null)
+                .show()
+        }
+        return "Choose phone storage, Spotify, YouTube Music or YouTube."
+    }
+
+    /** Resume the last user-selected music source; if it has no active session, reopen its last search. */
+    private fun resumeMusic(): String {
+        val app = musicPrefs.getString("app", "").orEmpty()
+        val query = musicPrefs.getString("query", "popular songs").orEmpty().ifBlank { "popular songs" }
+        key(KeyEvent.KEYCODE_MEDIA_PLAY)
+        if (app in setOf("spotify", "youtube_music", "youtube")) {
+            Handler(Looper.getMainLooper()).postDelayed({
+                if (!audio.isMusicActive) {
+                    val target = when (app) {
+                        "spotify" -> "spotify:search:${Uri.encode(query)}"
+                        "youtube_music" -> "https://music.youtube.com/search?q=${Uri.encode(query)}"
+                        else -> "https://www.youtube.com/results?search_query=${Uri.encode(query)}"
+                    }
+                    val packageName = when (app) {
+                        "spotify" -> "com.spotify.music"
+                        "youtube_music" -> "com.google.android.apps.youtube.music"
+                        else -> "com.google.android.youtube"
+                    }
+                    try {
+                        go(Intent(Intent.ACTION_VIEW, Uri.parse(target)).setPackage(packageName))
+                    } catch (_: ActivityNotFoundException) {
+                        android.widget.Toast.makeText(activity, "Your selected music app is unavailable. Choose another source.", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+            }, 1500)
+            return "Trying to resume your last music source."
+        }
+        return if (app == "phone") "Sent a resume request to your phone's music player. If no song is active, open one from phone storage first."
+        else "Choose a music source first by saying: play any song."
+    }
+
+    /** Open a search in the service the user chose. Search results are not falsely reported as playing. */
     private fun play(what: String, app: String): String? {
         if (what.isBlank()) return null
-        val ask = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).putExtra(SearchManager.QUERY, what).putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
-        // You named the app: ask that one, so Android doesn't make you pick.
-        val named = mapOf("spotify" to "com.spotify.music", "youtube" to "com.google.android.youtube")[app]
-        if (named != null) try {
-            go(Intent(ask).setPackage(named))
-            return "Asking ${app.replaceFirstChar { it.uppercase() }} to play $what."
-        } catch (_: ActivityNotFoundException) { /* not installed: use what there is */ }
+        if (app.isBlank()) return chooseMusic(what)
+        val encoded = Uri.encode(what)
+        val target = when (app.lowercase()) {
+            "spotify" -> "spotify:search:$encoded"
+            "youtube_music" -> "https://music.youtube.com/search?q=$encoded"
+            "youtube" -> "https://www.youtube.com/results?search_query=$encoded"
+            else -> return null
+        }
+        val packageName = when (app.lowercase()) {
+            "spotify" -> "com.spotify.music"
+            "youtube_music" -> "com.google.android.apps.youtube.music"
+            "youtube" -> "com.google.android.youtube"
+            else -> return null
+        }
+        // Open the selected service's own search directly. Android's generic
+        // MEDIA_PLAY_FROM_SEARCH intent is ignored by several music apps: it can
+        // launch their home screen without playing anything. Never pretend that
+        // opening an app means a song started.
+        val search = Intent(Intent.ACTION_VIEW, Uri.parse(target)).setPackage(packageName)
         return try {
-            // With several music apps and no favourite, Android asks which one.
-            val asks = activity.packageManager.resolveActivity(ask, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == "android"
-            go(ask)
-            if (asks) "Pick the app that should play $what." else "Playing $what."
+            go(search)
+            musicPrefs.edit().putString("app", app.lowercase()).putString("query", what).apply()
+            "Opened $app search for $what. Choose a result to start playing."
         } catch (_: ActivityNotFoundException) {
-            go(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=${Uri.encode(what)}")))
-            "Here is $what on YouTube."
+            // Do not silently fall back to Chrome: the user chose this music service.
+            "$app isn't installed or can't open music searches. Install it or choose another music source."
         }
     }
 

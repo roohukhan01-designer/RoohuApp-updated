@@ -35,6 +35,7 @@ from ultron import languages
 from ultron.engine.openai_compat_engines import normalize_openai_base_url
 from ultron.first_run import has_model, ollama_host, ollama_models
 from ultron.server.cloud_router import _int_env
+from ultron.server.task_execution import TaskExecution, next_tool_batch
 from ultron.server.ultron_safety import log_action, recent_actions, redact
 
 logger = logging.getLogger(__name__)
@@ -108,7 +109,7 @@ LOCAL_MODEL = os.environ.get("OMNIROUTE_LOCAL_FALLBACK", "qwen3.5:2b")
 _YES = re.compile(
     rf"^\s*({languages.phrases('yes')})\b[\s.!,]*"
     # Up to two polite words, so "yes, please, Roohu" is long enough for Voice ID.
-    r"((please|sir|roohu)[\s.!,]*){0,2}$",
+    r"((please|sir|roohu|ultron)[\s.!,]*){0,2}$",
     re.I,
 )
 _NO = re.compile(rf"^\s*({languages.phrases('no')})\b", re.I)
@@ -380,9 +381,7 @@ _WMO = {
 
 
 # Named so a lookup says who asked; Nominatim's policy asks for a real one.
-_WEATHER_UA = (
-    "Roohu/1.0 (weather lookup; +https://github.com/codeWithNitish01/OpenUltron)"
-)
+_WEATHER_UA = "Roohu/1.0 (weather lookup; +https://github.com/roohukhan01-designer/RoohuApp-updated)"
 # Nominatim allows at most one request a second per app, so back-to-back
 # "weather in X" questions are spaced out rather than answered sooner.
 _NOMINATIM_MIN_INTERVAL_S = 1.0
@@ -624,7 +623,10 @@ _GUARD_BUGBOUNTY = (
     "the tools refuse anything out of scope, and you never submit a report automatically. "
 )
 _GUARD_JUDGEMENT = (
-    "Use your own judgement. When a detail doesn't matter (any song, any video), choose it yourself, "
+    "Use your own judgement. For a request with multiple outcomes, break it into ordered, atomic steps, "
+    "respect dependencies, and finish every requested part before reporting. After each step check what "
+    "happened; if it failed, try a different safe way before giving up. "
+    "When a detail doesn't matter (any song, any video), choose it yourself, "
     "correct obvious mishearings and spelling, and carry on without asking. After each step check what "
     "happened; if it failed, try a different way before giving up. Ask first before paying, sending or "
     "posting, deleting or installing anything. When the user tells you a lasting like or dislike, save it "
@@ -2204,6 +2206,7 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
     # and checked once instead of being spoken as "Done".
     no_change: set[str] = set()
     unverified = False
+    execution = TaskExecution(last)
     stalled = 0  # clicks in a row that changed nothing: after 2, stop and say so
     # Picking the target on a page ("the first result") needs a moment of thought:
     # with none, the model took #1 (the site logo) on Amazon 5/5; "low" on the first
@@ -2259,6 +2262,11 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
         calls = (
             msg.get("tool_calls") or _text_tool_calls(content) or _bare_call(content)
         )
+        # Never execute a precomputed chain of dependent actions in one batch.
+        # Run one tool, feed its real result back to the model, then re-plan.
+        # This prevents stale clicks/arguments when an earlier step changes the UI.
+        if len(calls) > 1:
+            calls = next_tool_batch(calls)
         if not calls:
             text = content.strip()
             if unverified and not checked:
@@ -2351,6 +2359,7 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
             changed_any = changed_any or "; the page changed" in result
             unverified = (unverified or _NO_CHANGE in result) and not changed_any
             yield {"type": "tool", "name": fn.get("name", ""), "phase": "end"}
+            execution.record(fn.get("name", ""), args, result)
             logger.warning(
                 "ultron tool %s %s -> %s",
                 fn.get("name"),
@@ -2360,6 +2369,8 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
             convo.append(
                 {"role": "tool", "tool_call_id": call.get("id", ""), "content": result}
             )
+        if execution.steps:
+            convo.append({"role": "system", "content": execution.instruction()})
         if conv in _DRAFTS:
             # Read the draft back from code, not the model: what the user
             # approves is exactly what would be sent (no paraphrased recipient).

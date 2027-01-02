@@ -1,0 +1,54 @@
+name: Refresh Rust lockfile
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [roohu/brand-identity]
+    paths:
+      - rust/Cargo.toml
+      - scripts/security/audit_dependencies.py
+      - .github/security/advisory-exceptions.json
+      - .github/workflows/refresh-rust-lock.yml
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: true
+      - uses: dtolnay/rust-toolchain@1.97.0
+      - name: Update only the patched SSE parser
+        run: cargo update --manifest-path rust/Cargo.toml -p eventsource-stream
+      - name: Verify the exact reviewed patch source
+        run: |
+          python - <<'PY'
+          import tomllib
+          from pathlib import Path
+
+          packages = tomllib.loads(Path("rust/Cargo.lock").read_text())["package"]
+          matches = [p for p in packages if p["name"] == "eventsource-stream"]
+          expected = (
+              "git+https://github.com/jpopesculian/eventsource-stream"
+              "?rev=665393df292ced43b7932b67d54c79a68bebe301"
+              "#665393df292ced43b7932b67d54c79a68bebe301"
+          )
+          if len(matches) != 1 or matches[0].get("source") != expected:
+              raise SystemExit("Cargo.lock does not pin the exact reviewed BOM fix.")
+          print("Pinned eventsource-stream to the reviewed BOM fix.")
+          PY
+          cargo metadata --locked --manifest-path rust/Cargo.toml --format-version 1 > /dev/null
+      - name: Commit the reproducible Rust lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add rust/Cargo.lock
+          if git diff --cached --quiet; then
+            echo "rust/Cargo.lock already contains the reviewed SSE patch."
+          else
+            git commit -m "chore(security): patch Rust SSE parser lock"
+            git push origin "HEAD:roohu/brand-identity"
+          fi

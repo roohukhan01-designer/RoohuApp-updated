@@ -442,8 +442,6 @@ def _keys_env() -> Dict[str, str]:
 
 def _check_provider_keys() -> CheckResult:
     """Is the configured cloud provider usable (provider known, key present)?"""
-    from ultron.server.ultron_brain import PROVIDERS
-
     keys = _keys_env()
     provider = keys.get("ULTRON_PROVIDER", "").strip().lower()
     setup = "Start Roohu.cmd --setup"
@@ -453,6 +451,18 @@ def _check_provider_keys() -> CheckResult:
             "ok",
             "Not set (local-only / OmniRoute auto)",
             fix=None,
+        )
+    # The provider registry lives beside the optional FastAPI server. A base
+    # install must still be able to run diagnostics without the server extra.
+    try:
+        from ultron.server.ultron_brain import PROVIDERS
+    except ImportError as exc:
+        return CheckResult(
+            "Cloud provider",
+            "warn",
+            "Provider check unavailable (server dependencies are not installed)",
+            details=str(exc),
+            fix="Install the server extra to enable cloud-provider diagnostics.",
         )
     if provider not in PROVIDERS:
         known = ", ".join(sorted(PROVIDERS))

@@ -6,7 +6,7 @@ vi.mock('@tauri-apps/api/core', () => ({
   invoke: async (c: string, a: Record<string, unknown>) => (native.calls.push([c, a]), native.reply(c, a)),
 }));
 
-import { answer, copyPcKeys, forgetPaidPcKeys, gemmaArgs, keyOwner, pcKeys, routes, sseText, tryKey, warmGemma, why, type Route } from './brain';
+import { answer, copyPcKeys, forgetPaidPcKeys, gemmaArgs, gemmaCanAnswer, keyOwner, pcKeys, routes, sseText, tryKey, warmGemma, why, type Route } from './brain';
 import { loadLink } from './phone';
 
 const NV = `nvapi-${'a'.repeat(40)}`;
@@ -48,6 +48,23 @@ describe('which brain answers', () => {
     expect(names(routes(link, {}, ask, null, true))).toEqual(['Gemma']);
     expect(routes(link, {}, ask, null, false)).toEqual([]);
   });
+  it('chooses visual models for Pilot screen reading', () => {
+    const got = routes(
+      { ...link, nvidia: NV, openrouter: OR, google: GO, off: [] },
+      {},
+      [],
+      'data:image/jpeg;base64,',
+      false,
+      { temperature: 0 },
+      true,
+    );
+    const models = got.filter((r) => 'body' in r).map((r) => (r as Exclude<Route, { name: 'Gemma' }>).body.model);
+    expect(models).toContain('nvidia/nemotron-3.5-super-vl-120b-a12b');
+    expect(models).toContain('nvidia/nemotron-3.5-super-vl:free');
+    expect(models).not.toContain('z-ai/glm-5.3:free');
+    expect(models).toContain('gemini-3.8-flash');
+  });
+
   it('picks a model that can see when there is a picture', () => {
     const model = (img: string | null) => routes(link, { openrouter: OR }, ask, img, false).map((x) => 'body' in x && x.body.model)[0];
     expect(model('data:image/jpeg;base64,x')).not.toBe(model(null));
@@ -115,15 +132,26 @@ describe('answers', () => {
     expect(f).not.toHaveBeenCalled();
     expect(native.calls[0][1].url).toBe('https://integrate.api.nvidia.com/v1/chat/completions');
   });
-  it('OpenRouter is called directly, across split packets', async () => {
-    const text = `${sse('One ')}\n\n${sse('two.')}\n\ndata: [DONE]\n\n`;
-    vi.stubGlobal('fetch', async () => new Response(new ReadableStream({
-      start(c) {
-        for (const part of text.match(/[\s\S]{1,17}/g)!) c.enqueue(new TextEncoder().encode(part));
-        c.close();
-      },
-    })));
-    expect(await all(routes(link, { openrouter: OR }, ask, null, false)[0])).toBe('One two.');
+  it('OpenRouter uses the native HTTPS bridge on Android', async () => {
+    const f = vi.fn();
+    vi.stubGlobal('fetch', f);
+    native.reply = (c, a) => {
+      const { onmessage } = (a as Out).onData;
+      if (c.endsWith('|cloud')) [{ text: sse('One ') }, { text: sse('two.') }, { end: true }].forEach((m) => onmessage(m));
+    };
+    const [route] = routes(link, { openrouter: OR }, ask, null, false);
+    expect(await all(route)).toBe('One two.');
+    expect(f).not.toHaveBeenCalled();
+    expect(native.calls[0][1].url).toBe('https://openrouter.ai/api/v1/chat/completions');
+  });
+  it('Google uses the native HTTPS bridge on Android', async () => {
+    native.reply = (c, a) => {
+      const { onmessage } = (a as Out).onData;
+      if (c.endsWith('|cloud')) [{ text: sse('OK') }, { end: true }].forEach((m) => onmessage(m));
+    };
+    const [route] = routes({ ...link, google: GO }, {}, ask, null, false);
+    expect(await all(route)).toBe('OK');
+    expect(native.calls[0][1].url).toBe('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions');
   });
   it('a refused key and a stop both end it', async () => {
     native.reply = (c) => { if (c.endsWith('|cloud')) throw '401'; };
@@ -137,11 +165,25 @@ describe('answers', () => {
   });
 });
 
+describe('offline Gemma vision capability', () => {
+  it('allows text with either downloaded model, but images only with Gemma 4 E2B', () => {
+    const gemma4 = { state: 'ready', done: 1, lowMemory: false, model: 'gemma4' } as const;
+    const gemma3 = { state: 'ready', done: 1, lowMemory: false, model: 'gemma3-1b' } as const;
+    const missing = { state: 'none', done: 0, lowMemory: false } as const;
+    expect(gemmaCanAnswer(gemma4, null)).toBe(true);
+    expect(gemmaCanAnswer(gemma4, 'data:image/jpeg;base64,x')).toBe(true);
+    expect(gemmaCanAnswer(gemma3, null)).toBe(true);
+    expect(gemmaCanAnswer(gemma3, 'data:image/jpeg;base64,x')).toBe(false);
+    expect(gemmaCanAnswer(missing, null)).toBe(false);
+    expect(gemmaCanAnswer(missing, 'data:image/jpeg;base64,x')).toBe(false);
+  });
+});
+
 it('Gemma gets the rules, the last lines of the talk, and the picture', () => {
   const talk = Array.from({ length: 20 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `${i}` }));
   const a = gemmaArgs([ask[0], ...talk, ask[1]], 'data:image/jpeg;base64,QUJD');
   expect(a).toMatchObject({ system: 'rules', ask: 'What is this?', image: 'QUJD' });
-  expect(a.turns.map((t) => t.text)).toEqual(['12', '13', '14', '15', '16', '17', '18', '19']);
+  expect(a.turns.map((t) => t.text)).toEqual(['8', '9', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19']);
 });
 
 it('Google is asked directly, with a thinking level it accepts', () => {
@@ -197,4 +239,13 @@ it('says what to do when it fails', async () => {
   expect(await tryKey(link, 'nvidia', NV)).toMatch(/didn’t accept/);
   native.reply = (c) => { if (c.endsWith('|cloud')) throw '429'; }; // busy, but the key is right
   expect(await tryKey(link, 'nvidia', NV)).toBe('');
+});
+
+it('bounds Gemma context while keeping the newest conversation turns', () => {
+  const longTalk = Array.from({ length: 20 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `${i}:${'x'.repeat(2000)}` }));
+  const a = gemmaArgs([{ role: 'system', content: 'rules' }, ...longTalk, { role: 'user', content: 'current question' }], null);
+  expect(a.turns.length).toBeGreaterThan(0);
+  expect(a.turns.reduce((n, turn) => n + turn.text.length, 0)).toBeLessThanOrEqual(6000);
+  expect(a.turns.every((turn) => turn.text.length <= 1200)).toBe(true);
+  expect(a.ask).toBe('current question');
 });

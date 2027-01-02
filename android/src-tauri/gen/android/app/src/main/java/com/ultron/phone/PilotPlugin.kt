@@ -25,6 +25,7 @@ class RouteArgs {
 class FlyArgs {
     var request: String = ""
     var routes: Array<RouteArgs> = emptyArray()
+    var local: Boolean = false
 }
 
 /** Hands the app's requests to PilotService, which Android runs once the user allows it. */
@@ -39,6 +40,20 @@ class PilotPlugin(private val activity: Activity) : Plugin(activity) {
 
     /** Android's own Accessibility page: only the user can switch Pilot on there. */
     @Command
+    fun captureScreen(invoke: Invoke) {
+        val service = PilotService.on
+            ?: return invoke.reject("Turn on Roohu under Android Settings > Accessibility first.")
+        work.execute {
+            try {
+                val image = service.captureForGemma()
+                invoke.resolve(JSObject().apply { put("image", image) })
+            } catch (e: Exception) {
+                invoke.reject(e.message ?: "Screen capture is unavailable.")
+            }
+        }
+    }
+
+    @Command
     fun allow(invoke: Invoke) {
         activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         invoke.resolve()
@@ -50,8 +65,12 @@ class PilotPlugin(private val activity: Activity) : Plugin(activity) {
         val service = PilotService.on ?: return invoke.reject("off")
         val routes = args.routes.filter { val u = Uri.parse(it.url); u.scheme == "https" && u.authority in CLOUDS && u.path?.endsWith("/chat/completions") == true }
             .map { PilotRoute(it.url, it.key, JSONObject(it.body)) }
-        if (routes.isEmpty() || args.request.isBlank()) return invoke.reject("no AI")
-        work.execute { invoke.resolve(JSObject().apply { put("said", service.fly(args.request, routes)) }) }
+        if ((!args.local && routes.isEmpty()) || args.request.isBlank()) return invoke.reject("no AI")
+        work.execute {
+            invoke.resolve(JSObject().apply {
+                put("said", service.fly(args.request, routes, args.local))
+            })
+        }
     }
 
     @Command

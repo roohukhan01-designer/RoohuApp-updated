@@ -42,6 +42,11 @@ let writeChain: Promise<void> = Promise.resolve();
 
 export const useVault = (): boolean => onPhoneApp() && keystoreWritable;
 
+const VAULT_UNAVAILABLE = 'Android secure storage is unavailable. Reopen Roohu after checking device security; secrets were not saved.';
+function requireAndroidVault(): void {
+  if (onPhoneApp() && !useVault()) throw new Error(VAULT_UNAVAILABLE);
+}
+
 function hasAnyValue(o: Record<string, unknown>): boolean {
   return Object.values(o).some((v) => (Array.isArray(v) ? v.length > 0 : !!v));
 }
@@ -74,7 +79,8 @@ export async function hydrateVault(): Promise<void> {
     const res = await invoke<{ data?: string }>('plugin:ultronbrain|vaultget');
     fromVault = safeParse<VaultPayload>(res?.data ?? '');
   } catch {
-    fromVault = {};
+    keystoreWritable = false;
+    return;
   }
 
   let legacyLinkRaw: Record<string, unknown> = {};
@@ -111,14 +117,14 @@ export async function hydrateVault(): Promise<void> {
         if (hasLegacyPcKeys) localStorage.removeItem(PC_KEYS_STORAGE);
       }
     } catch {
-      // Keystore write failed: keep the legacy plain entries in localStorage and fall back to it.
+      // Keep legacy bytes untouched for possible recovery, but never read or write them as secrets.
       keystoreWritable = false;
     }
   }
 }
 
 export function getLinkSecrets(): LinkSecrets {
-  if (useVault()) return { ...cache.linkSecrets };
+  if (onPhoneApp()) return useVault() ? { ...cache.linkSecrets } : {};
   if (typeof localStorage === 'undefined') return {};
   const parsed = safeParse<Record<string, unknown>>(localStorage.getItem(LINK_STORAGE));
   const out: LinkSecrets = {};
@@ -135,6 +141,7 @@ export async function saveLinkSecrets(
   fullFallback?: Record<string, unknown>,
 ): Promise<void> {
   if (!useVault()) {
+    requireAndroidVault();
     if (fullFallback && typeof localStorage !== 'undefined') localStorage.setItem(LINK_STORAGE, JSON.stringify(fullFallback));
     return;
   }
@@ -152,24 +159,25 @@ export async function saveLinkSecrets(
     if (publicPart && typeof localStorage !== 'undefined') localStorage.setItem(LINK_STORAGE, JSON.stringify(publicPart));
   } catch {
     keystoreWritable = false;
-    if (fullFallback && typeof localStorage !== 'undefined') localStorage.setItem(LINK_STORAGE, JSON.stringify(fullFallback));
+    throw new Error(VAULT_UNAVAILABLE);
   }
 }
 
 export function getPhonePairKey(): string {
-  if (useVault()) return cache.linkSecrets.key || '';
+  if (onPhoneApp()) return useVault() ? cache.linkSecrets.key || '' : '';
   if (typeof localStorage === 'undefined') return '';
   return safeParse<{ key?: string }>(localStorage.getItem(LINK_STORAGE)).key || '';
 }
 
 export function readVaultPcKeys(): VaultPcKeys {
-  if (useVault()) return { ...cache.pcKeys };
+  if (onPhoneApp()) return useVault() ? { ...cache.pcKeys } : {};
   if (typeof localStorage === 'undefined') return {};
   return safeParse<VaultPcKeys>(localStorage.getItem(PC_KEYS_STORAGE)) as VaultPcKeys;
 }
 
 export async function writeVaultPcKeys(pc: VaultPcKeys): Promise<void> {
   if (!useVault()) {
+    requireAndroidVault();
     if (typeof localStorage !== 'undefined') localStorage.setItem(PC_KEYS_STORAGE, JSON.stringify(pc));
     return;
   }
@@ -184,12 +192,13 @@ export async function writeVaultPcKeys(pc: VaultPcKeys): Promise<void> {
     }
   } catch {
     keystoreWritable = false;
-    if (typeof localStorage !== 'undefined') localStorage.setItem(PC_KEYS_STORAGE, JSON.stringify(pc));
+    throw new Error(VAULT_UNAVAILABLE);
   }
 }
 
 export async function clearVaultPcKeys(): Promise<void> {
   if (!useVault()) {
+    requireAndroidVault();
     if (typeof localStorage !== 'undefined') localStorage.removeItem(PC_KEYS_STORAGE);
     return;
   }

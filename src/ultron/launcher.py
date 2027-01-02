@@ -740,9 +740,7 @@ def create_shortcuts() -> int:
     for link in made:
         say(f"  [OK] {link}")
     say("")
-    say(
-        f'Double-click {SHORTCUT_NAME} to start it, or say "Roohu" once it is running.'
-    )
+    say(f'Double-click {SHORTCUT_NAME} to start it, or say "Roohu" once it is running.')
     return 0
 
 

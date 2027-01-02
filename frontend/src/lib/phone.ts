@@ -14,7 +14,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { authHeaders, isTauri } from './api';
 import { copyPcKeys, type Paid, type Provider } from './brain';
 import { parseTailnetAddress } from './qr';
-import { getLinkSecrets, LINK_SECRET_KEYS, saveLinkSecrets, useVault, type LinkSecrets } from './vault';
+import { getLinkSecrets, LINK_SECRET_KEYS, onPhoneApp, saveLinkSecrets, useVault, type LinkSecrets } from './vault';
 
 export type PhoneLink = {
   address: string; // https://my-pc.tail1234.ts.net (from Settings on the PC)
@@ -57,7 +57,12 @@ export const onPhone = (): boolean => isTauri() && /Android/i.test(navigator.use
 export function loadLink(): PhoneLink {
   try {
     const raw = JSON.parse(localStorage.getItem(LINK) || '{}') as Partial<PhoneLink>;
-    return useVault() ? { ...DEFAULTS, ...raw, ...getLinkSecrets() } : { ...DEFAULTS, ...raw };
+    if (onPhoneApp()) {
+      // Android localStorage may contain legacy plaintext keys; never expose them.
+      for (const k of LINK_SECRET_KEYS) delete raw[k];
+      return { ...DEFAULTS, ...raw, ...(useVault() ? getLinkSecrets() : {}) };
+    }
+    return { ...DEFAULTS, ...raw };
   } catch {
     return DEFAULTS;
   }
@@ -66,6 +71,7 @@ export function loadLink(): PhoneLink {
 export function saveLink(l: PhoneLink): void {
   const cleanAddress = l.address.trim().replace(/\/+$/, '');
   const full = { ...l, address: cleanAddress };
+  if (onPhone() && !useVault()) return; // Fail closed: do not persist Android secrets without Keystore.
   if (useVault()) {
     const publicPart: Record<string, unknown> = { ...full };
     const secrets: LinkSecrets = {};
@@ -73,7 +79,7 @@ export function saveLink(l: PhoneLink): void {
       if (l[k]) secrets[k] = l[k];
       delete publicPart[k];
     }
-    void saveLinkSecrets(secrets, publicPart, full);
+    void saveLinkSecrets(secrets, publicPart, full).catch(() => undefined);
     return;
   }
   localStorage.setItem(LINK, JSON.stringify(full));
@@ -113,9 +119,25 @@ export type HistoryEntry = { id: string; ts: number; role: 'user' | 'ultron'; te
 
 function readQueue(): HistoryEntry[] {
   try {
-    return JSON.parse(localStorage.getItem(QUEUE) || '[]');
+    const parsed = JSON.parse(localStorage.getItem(QUEUE) || '[]');
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((entry): entry is HistoryEntry =>
+      !!entry &&
+      typeof entry.id === 'string' &&
+      typeof entry.ts === 'number' &&
+      (entry.role === 'user' || entry.role === 'ultron') &&
+      typeof entry.text === 'string',
+    ).slice(-400);
   } catch {
     return [];
+  }
+}
+
+function keepQueued(entries: HistoryEntry[]): void {
+  try {
+    localStorage.setItem(QUEUE, JSON.stringify([...readQueue(), ...entries].slice(-400)));
+  } catch {
+    // A full or read-only WebView store must not crash the conversation.
   }
 }
 
@@ -147,16 +169,24 @@ export async function logTurn(user: string, reply: string): Promise<void> {
     { id: id(), ts: ts + 0.001, role: 'ultron', text: reply, from },
   ];
   if (isSynced() && (await postHistory(entries, authHeaders()))) return;
-  if (onPhone()) localStorage.setItem(QUEUE, JSON.stringify([...readQueue(), ...entries].slice(-400)));
+  if (onPhone()) keepQueued(entries);
 }
 
 export async function fetchHistory(limit = 30): Promise<HistoryEntry[]> {
-  if (!isSynced()) return readQueue().slice(-limit);
+  const queued = readQueue();
+  if (!isSynced()) return queued.slice(-limit);
   try {
     const r = await fetch(`${hub()}/v1/ultron/history?limit=${limit}`, { headers: authHeaders() });
-    return r.ok ? ((await r.json()).entries as HistoryEntry[]) : [];
+    if (!r.ok) return queued.slice(-limit);
+    const data = await r.json();
+    const remote = Array.isArray(data.entries) ? data.entries as HistoryEntry[] : [];
+    // A failed earlier upload must remain visible even while the PC is reachable.
+    const merged = new Map<string, HistoryEntry>();
+    for (const entry of remote) if (entry && typeof entry.id === 'string') merged.set(entry.id, entry);
+    for (const entry of queued) merged.set(entry.id, entry);
+    return [...merged.values()].sort((a, b) => a.ts - b.ts).slice(-Math.max(1, limit));
   } catch {
-    return [];
+    return queued.slice(-limit);
   }
 }
 

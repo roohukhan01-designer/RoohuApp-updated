@@ -3,9 +3,9 @@ requires = ["hatchling", "hatch-vcs"]
 build-backend = "hatchling.build"
 
 [project]
-name = "OpenJarvis"
+name = "roohu-ai"
 dynamic = ["version"]
-description = "Ultron — personal AI assistant backend with composable intelligence primitives"
+description = "Roohu — personal AI assistant backend"
 readme = "README.md"
 # Upper bound: numpy 2.2.x (pinned transitively via datasets/pandas) ships no
 # cp314 Windows wheel, so under Python 3.14 uv would compile numpy from source
@@ -14,7 +14,10 @@ readme = "README.md"
 requires-python = ">=3.11,<3.14"
 license = {text = "Apache-2.0"}
 authors = [
-    {name = "Nitish"},
+    {name = "Roohu"},
+]
+maintainers = [
+    {name = "Roohu"},
 ]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -32,6 +35,9 @@ dependencies = [
     "click>=8",
     "croniter>=2.0",
     "datasets>=5.0.1",
+    # PyArrow 26.0.1 fixes CVE-2026-111497; keep its optional NumPy integration compatible.
+    "numpy>=2.0,<2.3",
+    "pyarrow>=26.0.1,<27",
     "ddgs>=9.11.4",
     "httpx>=0.27",
     "filelock>=4.2.1",
@@ -228,6 +234,7 @@ docs = [
 
 
 [project.scripts]
+roohu = "ultron.cli:main"
 ultron = "ultron.cli:main"
 openjarvis-eval = "ultron.evals.cli:main"
 
